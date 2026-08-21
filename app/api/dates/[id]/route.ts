@@ -1,0 +1,27 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { createClient } from "@/lib/supabase/server";
+
+const schema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("respond"), response: z.enum(["accepted", "declined"]) }),
+  z.object({ action: z.literal("status"), status: z.enum(["completed", "failed", "cancelled"]) }),
+]);
+
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const [{ id }, body] = await Promise.all([params, request.json().then((value) => schema.parse(value))]);
+    const supabase = await createClient();
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) return NextResponse.json({ message: "Bạn cần đăng nhập." }, { status: 401 });
+    if (body.action === "respond") {
+      const { error } = await supabase.from("date_participants").update({ response: body.response, responded_at: new Date().toISOString() }).eq("date_id", id).eq("profile_id", auth.user.id);
+      if (error) throw error;
+    } else {
+      const { error } = await supabase.from("dates").update({ status: body.status, updated_at: new Date().toISOString() }).eq("id", id).eq("creator_id", auth.user.id);
+      if (error) throw error;
+    }
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    return NextResponse.json({ message: error instanceof Error ? error.message : "Thao tác chưa hợp lệ." }, { status: 400 });
+  }
+}

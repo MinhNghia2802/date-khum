@@ -1,0 +1,8 @@
+node_modules
+.next
+.env
+.env.local
+*.log
+.vercel
+.artifacts
+next-env.d.ts
