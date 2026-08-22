@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Camera, Check, KeyRound, LogOut, Save, ShieldCheck } from "lucide-react";
+import { Building2, Camera, Check, KeyRound, LogOut, Save, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -18,10 +18,13 @@ export function ProfileSettings({ profile }: { profile: Profile }) {
   const [avatarUrl, setAvatarUrl] = useState(profile.avatarUrl);
   const [changingPassword, setChangingPassword] = useState(false);
   const [newPassword, setNewPassword] = useState("");
+  const [bankCode, setBankCode] = useState(profile.bankCode ?? "");
+  const [bankAccountNumber, setBankAccountNumber] = useState(profile.bankAccountNumber ?? "");
+  const [bankAccountName, setBankAccountName] = useState(profile.bankAccountName ?? "");
 
   async function saveProfile() {
     if (isSupabaseConfigured) {
-      const response = await fetch("/api/profile", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fullName, username }) });
+      const response = await fetch("/api/profile", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fullName, username, bankCode, bankAccountNumber, bankAccountName }) });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) { toast.error(data.message ?? "Chưa thể lưu thay đổi"); return; }
     }
@@ -51,6 +54,15 @@ export function ProfileSettings({ profile }: { profile: Profile }) {
     }
     setNewPassword(""); setChangingPassword(false); toast.success("Đã đổi mật khẩu");
   }
+
+  async function handleLogout() {
+    if (isSupabaseConfigured) {
+      const supabase = createClient();
+      await supabase.auth.signOut();
+    }
+    window.location.href = "/login";
+  }
+
   return (
     <div className="grid auto-rows-fr gap-4 xl:grid-cols-[1.1fr_.9fr]">
       <Card className="h-full">
@@ -62,9 +74,10 @@ export function ProfileSettings({ profile }: { profile: Profile }) {
         </CardContent>
       </Card>
       <div className="grid h-full auto-rows-fr gap-4">
+        <Card className="h-full p-5 sm:p-6"><div className="flex items-center gap-3"><span className="flex size-10 items-center justify-center rounded-xl bg-[#ff61bf]/10 text-[#ff8bce]"><Building2 /></span><div><h2 className="font-bold">Tài khoản nhận tiền</h2><p className="mt-1 text-xs text-[#8f88a8]">Dùng để tạo QR đúng số tiền cho người đang nợ.</p></div></div><div className="mt-4 grid gap-3"><Input value={bankCode} onChange={(e) => setBankCode(e.target.value.toUpperCase())} placeholder="Mã ngân hàng, ví dụ MB" /><Input value={bankAccountNumber} onChange={(e) => setBankAccountNumber(e.target.value)} placeholder="Số tài khoản" /><Input value={bankAccountName} onChange={(e) => setBankAccountName(e.target.value.toUpperCase())} placeholder="Tên chủ tài khoản" /></div><Button className="mt-4" onClick={saveProfile}><Save /> Lưu tài khoản nhận tiền</Button></Card>
         <Card className="h-full p-5 sm:p-6"><div className="flex items-start gap-3"><span className="flex size-10 items-center justify-center rounded-xl bg-emerald-300/10 text-emerald-300"><ShieldCheck /></span><div><h2 className="font-bold">Tài khoản an toàn</h2><p className="mt-1 text-sm leading-6 text-[#8f88a8]">Số điện thoại của bạn chỉ hiển thị một phần với người khác.</p></div></div>{changingPassword ? <div className="mt-5 flex gap-2"><Input type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} placeholder="Mật khẩu mới" /><Button onClick={updatePassword}>Cập nhật</Button></div> : <Button variant="secondary" className="mt-5" onClick={() => setChangingPassword(true)}><KeyRound /> Đổi mật khẩu</Button>}</Card>
         <Card className="h-full p-5 sm:p-6"><h2 className="font-bold">Huy hiệu đã mở khóa</h2><div className="mt-4 flex items-center gap-3 rounded-xl border border-amber-300/15 bg-amber-300/[0.05] p-3"><span className="flex size-10 items-center justify-center rounded-xl bg-amber-300/10 text-amber-200"><Check /></span><div><p className="text-sm font-semibold">Cạ cứng</p><p className="text-xs text-[#8f88a8]">10 điểm cùng một người bạn</p></div></div></Card>
-        <Button variant="danger" className="justify-start" asChild><a href="/login"><LogOut /> Đăng xuất khỏi tài khoản</a></Button>
+        <Button variant="danger" className="justify-start" onClick={() => void handleLogout()}><LogOut /> Đăng xuất khỏi tài khoản</Button>
       </div>
     </div>
   );

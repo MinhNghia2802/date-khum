@@ -8,16 +8,18 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { formatDate } from "@/lib/utils";
 import { useRealtimeChat } from "@/hooks/use-realtime-chat";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { Profile } from "@/types";
 
 export function DateChat({ dateId, participants, currentUser }: { dateId: string; participants: Profile[]; currentUser: Profile }) {
   const [content, setContent] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
-  const { messages, send } = useRealtimeChat(dateId, [
+  const demoMessages = [
     { id: "m1", date_id: dateId, sender_id: participants[1]?.id ?? "me", content: "Mọi người nhớ tới đúng giờ nhaaa 💗", created_at: "2026-08-22T09:10:00+07:00" },
     { id: "m2", date_id: dateId, sender_id: "me", content: "Okii, mình đã đặt bàn rồi nhé!", created_at: "2026-08-22T09:12:00+07:00" },
     { id: "m3", date_id: dateId, sender_id: participants[2]?.id ?? "me", content: "Dress code hồng trắng đúng khum?", created_at: "2026-08-22T09:15:00+07:00" },
-  ]);
+  ];
+  const { messages, send } = useRealtimeChat(dateId, isSupabaseConfigured ? [] : demoMessages);
   useEffect(() => endRef.current?.scrollIntoView({ behavior: "smooth" }), [messages.length]);
 
   async function handleSend() {

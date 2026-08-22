@@ -10,11 +10,11 @@ export function DateCard({ plan }: { plan: DatePlan }) {
   const mainActivity = plan.activities[0];
   return (
     <Link href={`/dates/${plan.id}`} className="group block h-full">
-      <Card className="relative flex h-full min-h-64 flex-col overflow-hidden p-5 hover:-translate-y-1 hover:border-[#ff61bf]/25 hover:shadow-[0_20px_60px_rgba(8,4,30,.35)] sm:p-6">
-        <div className="absolute -right-16 -top-16 size-40 rounded-full bg-[#ff61bf]/[0.07] blur-2xl transition group-hover:bg-[#ff61bf]/[0.12]" />
+      <Card className="relative flex h-full min-h-64 flex-col overflow-hidden p-5 sm:p-6">
+        <div className="absolute -right-16 -top-16 size-40 rounded-full bg-[#ff61bf]/[0.07] blur-2xl transition-colors duration-200 ease-out group-hover:bg-[#ff61bf]/[0.12]" />
         <div className="relative flex items-start justify-between gap-3">
           <StatusBadge status={plan.status} />
-          <ChevronRight className="size-5 text-[#6f6888] group-hover:translate-x-1 group-hover:text-[#ff8bce]" />
+          <ChevronRight className="size-5 text-[#6f6888] transition-colors duration-200 ease-out group-hover:text-[#ff8bce]" />
         </div>
         <div className="relative mt-5 flex-1">
           <h3 className="text-lg font-bold tracking-[-0.02em] text-[#f2ede3]">{plan.title}</h3>

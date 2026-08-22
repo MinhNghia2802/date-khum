@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
-import { normalizeUsername } from "@/lib/utils";
+import { normalizeUsername, normalizeVietnamPhone } from "@/lib/utils";
 
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const router = useRouter();
@@ -43,7 +43,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
 
     setLoading(true);
     const supabase = createClient();
-    const cleanPhone = `+84${phone.replace(/\s/g, "").replace(/^0/, "")}`;
+    const cleanPhone = normalizeVietnamPhone(phone);
     const result = isRegister
       ? await supabase.auth.signUp({ phone: cleanPhone, password, options: { data: { username: normalizeUsername(username), full_name: fullName } } })
       : await supabase.auth.signInWithPassword({ phone: cleanPhone, password });

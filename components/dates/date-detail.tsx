@@ -9,6 +9,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { formatDate, cn } from "@/lib/utils";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
@@ -21,7 +22,10 @@ const tabs = [{ id: "overview", label: "Tổng quan", icon: CalendarDays }, { id
 
 export function DateDetail({ plan, currentUser }: { plan: DatePlan; currentUser: Profile }) {
   const [tab, setTab] = useState<(typeof tabs)[number]["id"]>("overview");
-  const [accepted, setAccepted] = useState(plan.creatorId === currentUser.id || plan.status !== "pending");
+  const currentParticipation = plan.participants.find((person) => person.id === currentUser.id)?.participantResponse;
+  const [accepted, setAccepted] = useState(plan.creatorId === currentUser.id || currentParticipation === "accepted");
+  const [cancelReason, setCancelReason] = useState("");
+  const [showCancelReason, setShowCancelReason] = useState(false);
   const [votes, setVotes] = useState(() => Object.fromEntries(plan.activities.map((item) => [item.id, { count: item.votes, voted: item.hasVoted ?? false }])));
   async function vote(id: string) {
     const wasVoted = votes[id].voted;
@@ -41,9 +45,11 @@ export function DateDetail({ plan, currentUser }: { plan: DatePlan; currentUser:
     toast.success(response === "accepted" ? "Đã xác nhận tham gia!" : "Đã từ chối lời mời");
   }
 
-  async function changeStatus(status: "completed" | "failed" | "cancelled") {
+  async function changeStatus(status: "completed" | "cancelled") {
+    if (status === "cancelled" && !cancelReason.trim()) { toast.error("Vui lòng nhập lý do hủy cuộc hẹn"); return; }
+    if (status === "cancelled" && cancelReason.trim().length > 300) { toast.error("Lý do hủy tối đa 300 ký tự"); return; }
     if (isSupabaseConfigured) {
-      const request = await fetch(`/api/dates/${plan.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "status", status }) });
+      const request = await fetch(`/api/dates/${plan.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "status", status, reason: status === "cancelled" ? cancelReason.trim() : undefined }) });
       const data = await request.json().catch(() => ({}));
       if (!request.ok) { toast.error(data.message ?? "Chưa thể cập nhật cuộc hẹn"); return; }
     }
@@ -54,12 +60,12 @@ export function DateDetail({ plan, currentUser }: { plan: DatePlan; currentUser:
     <div className="animate-float-in">
       <Link href="/dates" className="mb-5 inline-flex items-center gap-1.5 text-sm text-[#8f88a8] hover:text-[#f2ede3]"><ChevronLeft className="size-4" /> Quay lại danh sách</Link>
       <div className="mb-6 flex flex-col justify-between gap-5 lg:flex-row lg:items-start">
-        <div><div className="mb-3 flex flex-wrap items-center gap-2"><StatusBadge status={accepted ? (plan.status === "pending" ? "confirmed" : plan.status) : plan.status} /><Badge variant="neutral">{plan.participants.length} thành viên</Badge></div><h1 className="text-balance text-2xl font-extrabold tracking-[-0.04em] sm:text-3xl lg:text-4xl">{plan.title}</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-[#aaa3c3]">{plan.description}</p></div>
-        <div className="flex flex-wrap gap-2">{plan.status === "pending" && !accepted && <><Button variant="secondary" onClick={() => respond("declined")}>Để dịp khác</Button><Button onClick={() => respond("accepted")}><Check /> Mình tham gia</Button></>}{plan.creatorId === currentUser.id && <Button variant="secondary" onClick={() => toast.info("Các thao tác quản lý cuộc hẹn")}><MoreHorizontal /> Quản lý</Button>}</div>
+        <div><div className="mb-3 flex flex-wrap items-center gap-2"><StatusBadge status={plan.status} /><Badge variant="neutral">{plan.participants.length} thành viên</Badge></div><h1 className="text-balance text-2xl font-extrabold tracking-[-0.04em] sm:text-3xl lg:text-4xl">{plan.title}</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-[#aaa3c3]">{plan.description}</p></div>
+        <div className="flex flex-wrap gap-2">{currentParticipation === "pending" && !accepted && <><Button variant="secondary" onClick={() => respond("declined")}>Để dịp khác</Button><Button onClick={() => respond("accepted")}><Check /> Mình tham gia</Button></>}{plan.creatorId === currentUser.id && <Button variant="secondary" onClick={() => toast.info("Các thao tác quản lý cuộc hẹn")}><MoreHorizontal /> Quản lý</Button>}</div>
       </div>
 
       <div className="mb-6 flex gap-1 overflow-x-auto rounded-xl border border-white/[0.07] bg-white/[0.025] p-1">
-        {tabs.map((item) => <button key={item.id} onClick={() => setTab(item.id)} className={cn("flex h-10 shrink-0 items-center gap-2 rounded-lg px-3.5 text-sm font-medium", tab === item.id ? "bg-[#ff61bf] text-[#1c1540] shadow-lg" : "text-[#8f88a8] hover:bg-white/[0.05] hover:text-[#f2ede3]")}><item.icon className="size-4" />{item.label}</button>)}
+        {tabs.filter((item) => (item.id !== "album" || plan.status === "completed") && (item.id !== "bill" || accepted)).map((item) => <button key={item.id} onClick={() => setTab(item.id)} className={cn("flex h-10 shrink-0 items-center gap-2 rounded-lg px-3.5 text-sm font-medium", tab === item.id ? "bg-[#ff61bf] text-[#1c1540] shadow-lg" : "text-[#8f88a8] hover:bg-white/[0.05] hover:text-[#f2ede3]")}><item.icon className="size-4" />{item.label}</button>)}
       </div>
 
       {tab === "overview" && <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(300px,.65fr)]">
@@ -70,13 +76,13 @@ export function DateDetail({ plan, currentUser }: { plan: DatePlan; currentUser:
         <div className="space-y-4 xl:sticky xl:top-24">
           <Card className="p-5"><div className="space-y-4"><div className="flex items-start gap-3"><CalendarDays className="mt-0.5 size-5 text-[#ff8bce]" /><div><p className="text-xs text-[#8f88a8]">Thời gian</p><p className="mt-1 text-sm font-semibold">{formatDate(plan.startsAt, true)}</p><p className="mt-1 text-xs text-[#8f88a8]">đến {formatDate(plan.endsAt, true)}</p></div></div>{plan.dressCode.length > 0 && <div className="flex items-start gap-3"><Shirt className="mt-0.5 size-5 text-[#ff8bce]" /><div><p className="text-xs text-[#8f88a8]">Trang phục</p><p className="mt-1 text-sm font-semibold">{plan.dressCode.join(" · ")}</p></div></div>}</div></Card>
           <Card className="p-5"><div className="flex items-center justify-between"><h2 className="font-bold">Thành viên</h2><span className="text-xs text-[#8f88a8]">{plan.participants.length} người</span></div><div className="mt-4 space-y-3">{plan.participants.map((person, index) => <div key={person.id} className="flex items-center gap-3"><Avatar name={person.fullName} className="size-9" /><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{person.fullName}</p><p className="text-xs text-[#8f88a8]">{person.username}{index === 0 ? " · Người tạo" : ""}</p></div><Check className="size-4 text-emerald-300" /></div>)}</div></Card>
-          {plan.creatorId === currentUser.id && plan.status === "in_progress" && <Card className="p-5"><h2 className="font-bold">Kết thúc cuộc hẹn</h2><p className="mt-1 text-xs leading-5 text-[#8f88a8]">Chỉ người tạo mới có thể xác nhận kết quả.</p><div className="mt-4 grid grid-cols-2 gap-2"><Button variant="danger" onClick={() => changeStatus("failed")}><X /> Thất bại</Button><Button onClick={() => changeStatus("completed")}><Check /> Thành công</Button></div></Card>}
-          {plan.creatorId === currentUser.id && (plan.status === "pending" || plan.status === "confirmed") && <Button variant="danger" className="w-full" onClick={() => changeStatus("cancelled")}><X /> Hủy cuộc hẹn</Button>}
+          {plan.creatorId === currentUser.id && plan.status === "awaiting_review" && <Card className="p-5"><h2 className="font-bold">Kết thúc cuộc hẹn</h2><p className="mt-1 text-xs leading-5 text-[#8f88a8]">Chỉ người tạo mới có thể xác nhận kết quả.</p><div className="mt-4"><Button className="w-full" onClick={() => changeStatus("completed")}><Check /> Hoàn thành</Button></div></Card>}
+          {plan.creatorId === currentUser.id && plan.status !== "completed" && plan.status !== "cancelled" && <Card className="p-5"><Button variant="danger" className="w-full" onClick={() => setShowCancelReason((value) => !value)}><X /> Hủy cuộc hẹn</Button>{showCancelReason && <div className="mt-3 space-y-2"><Input value={cancelReason} maxLength={300} onChange={(event) => setCancelReason(event.target.value)} placeholder="Lý do hủy cuộc hẹn (bắt buộc)" /><div className="flex items-center justify-between gap-3"><span className="text-xs text-[#8f88a8]">{cancelReason.length}/300 ký tự</span><Button variant="danger" size="sm" onClick={() => changeStatus("cancelled")}>Xác nhận hủy</Button></div></div>}</Card>}
         </div>
       </div>}
-      {tab === "bill" && <BillScanner participants={plan.participants} dateId={plan.id} currentUserId={currentUser.id} />}
+      {tab === "bill" && <BillScanner participants={plan.participants.filter((person) => !person.participantResponse || person.participantResponse === "accepted")} dateId={plan.id} currentUserId={currentUser.id} />}
       {tab === "chat" && <DateChat dateId={plan.id} participants={plan.participants} currentUser={currentUser} />}
-      {tab === "album" && <DateAlbum dateId={plan.id} currentUserId={currentUser.id} />}
+      {tab === "album" && plan.status === "completed" && <DateAlbum dateId={plan.id} currentUserId={currentUser.id} />}
     </div>
   );
 }

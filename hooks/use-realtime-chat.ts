@@ -14,6 +14,9 @@ export function useRealtimeChat(dateId: string, initialMessages: ChatMessage[]) 
     if (!isSupabaseConfigured) return;
     const supabase = createClient();
     clientRef.current = supabase;
+    void supabase.from("messages").select("id,date_id,sender_id,content,created_at").eq("date_id", dateId).order("created_at", { ascending: true }).limit(200).then(({ data }) => {
+      if (data) setMessages(data as ChatMessage[]);
+    });
     const channel = supabase.channel(`date-chat:${dateId}`).on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `date_id=eq.${dateId}` }, (payload) => {
       const message = payload.new as ChatMessage;
       setMessages((items) => items.some((item) => item.id === message.id) ? items : [...items, message]);

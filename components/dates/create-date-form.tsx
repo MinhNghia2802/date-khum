@@ -33,6 +33,7 @@ export function CreateDateForm({ friends }: { friends: Profile[] }) {
       toast.error("Bạn hãy điền đủ tiêu đề và thời gian nhé");
       return;
     }
+    if (step === 0 && new Date(draft.endsAt) <= new Date(draft.startsAt)) { toast.error("Thời gian kết thúc phải sau thời gian bắt đầu"); return; }
     if (step === 1 && draft.participantIds.length === 0) {
       toast.error("Chọn ít nhất một người bạn để cùng đi nhé");
       return;

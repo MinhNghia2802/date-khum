@@ -7,20 +7,31 @@ import { getDatePlans } from "@/lib/data";
 
 export const metadata = { title: "Cuộc hẹn" };
 
-export default async function DatesPage() {
+const tabs = [
+  { value: "all", label: "Tất cả" },
+  { value: "pending", label: "Chờ xác nhận" },
+  { value: "upcoming", label: "Sắp diễn ra" },
+  { value: "completed", label: "Đã hoàn thành" },
+] as const;
+
+export default async function DatesPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+  const requestedTab = (await searchParams).tab;
+  const activeTab = tabs.some((tab) => tab.value === requestedTab) ? requestedTab : "all";
   const dates = await getDatePlans();
+  const visibleDates = activeTab === "all" ? dates : dates.filter((plan) => plan.status === activeTab);
   return (
     <div className="animate-float-in">
       <PageHeading title="Cuộc hẹn của tụi mình" description="Theo dõi lời mời, kế hoạch sắp tới và những kỷ niệm đã cùng nhau tạo nên." action={<Button asChild><Link href="/dates/create"><CalendarPlus /> Tạo cuộc hẹn</Link></Button>} />
       <div className="mb-5 flex items-center gap-2 overflow-x-auto pb-1">
-        <Button size="sm">Tất cả</Button>
-        <Button size="sm" variant="secondary">Chờ xác nhận</Button>
-        <Button size="sm" variant="secondary">Sắp diễn ra</Button>
-        <Button size="sm" variant="secondary">Đã hoàn thành</Button>
+        {tabs.map((tab) => (
+          <Button key={tab.value} asChild size="sm" variant={activeTab === tab.value ? "primary" : "secondary"}>
+            <Link href={tab.value === "all" ? "/dates" : `/dates?tab=${tab.value}`}>{tab.label}</Link>
+          </Button>
+        ))}
         <Button size="sm" variant="ghost" className="ml-auto"><SlidersHorizontal /> Bộ lọc</Button>
       </div>
       <div className="grid auto-rows-fr gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {dates.map((plan) => <DateCard key={plan.id} plan={plan} />)}
+        {visibleDates.map((plan) => <DateCard key={plan.id} plan={plan} />)}
       </div>
     </div>
   );

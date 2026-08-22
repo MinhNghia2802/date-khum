@@ -28,7 +28,7 @@ export const dates: DatePlan[] = [
     description: "Một tối thật vui, ăn ngon rồi cùng nhau chụp thật nhiều ảnh nhé.",
     startsAt: "2026-08-29T18:30:00+07:00",
     endsAt: "2026-08-29T22:30:00+07:00",
-    status: "confirmed",
+    status: "upcoming",
     creatorId: "me",
     participants: [currentUser, ...friends.slice(0, 4)],
     dressCode: ["Hồng", "Trắng"],
@@ -66,17 +66,16 @@ export const dates: DatePlan[] = [
 ];
 
 export const notifications = [
-  { id: "n1", title: "Trà My muốn kết bạn", detail: "Vừa xong", unread: true },
-  { id: "n2", title: "Camping hồ Trị An", detail: "Gia An mời bạn tham gia", unread: true },
-  { id: "n3", title: "Cuộc hẹn đã được xác nhận", detail: "Sinh nhật Linh tuổi 24 · 2 giờ trước", unread: false },
+  { id: "n1", title: "Trà My muốn kết bạn", detail: "Vừa xong", unread: true, href: "/friends" },
+  { id: "n2", title: "Camping hồ Trị An", detail: "Gia An mời bạn tham gia", unread: true, href: "/dates/camping-tri-an" },
+  { id: "n3", title: "Cuộc hẹn đã được xác nhận", detail: "Sinh nhật Linh tuổi 24 · 2 giờ trước", unread: false, href: "/dates/sinh-nhat-linh" },
 ];
 
 export const statusLabels = {
   pending: "Chờ xác nhận",
-  confirmed: "Đã xác nhận",
-  in_progress: "Đang diễn ra",
+  upcoming: "Sắp diễn ra",
+  awaiting_review: "Chờ đánh giá",
   completed: "Đã hoàn thành",
-  failed: "Không thành công",
   cancelled: "Đã hủy",
 } as const;
 

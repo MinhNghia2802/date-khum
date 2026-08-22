@@ -2,7 +2,7 @@
 create extension if not exists pgcrypto;
 
 create type public.friendship_status as enum ('pending', 'accepted', 'declined');
-create type public.date_status as enum ('pending', 'confirmed', 'in_progress', 'completed', 'failed', 'cancelled');
+create type public.date_status as enum ('pending', 'upcoming', 'awaiting_review', 'completed', 'cancelled');
 create type public.participant_response as enum ('pending', 'accepted', 'declined');
 
 create table public.profiles (
@@ -45,6 +45,7 @@ create table public.dates (
   starts_at timestamptz not null,
   ends_at timestamptz not null,
   status public.date_status not null default 'pending',
+  cancellation_reason text check (cancellation_reason is null or char_length(cancellation_reason) between 1 and 300),
   dress_code text[] not null default '{}',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -227,10 +228,16 @@ create trigger date_participant_friend_check before insert on public.date_partic
 
 create or replace function public.sync_date_confirmation()
 returns trigger language plpgsql security definer set search_path = public as $$
+declare accepted_count integer; invited_count integer; declined_count integer; start_time timestamptz;
 begin
-  if not exists(select 1 from public.date_participants where date_id = new.date_id and response = 'pending')
-     and not exists(select 1 from public.date_participants where date_id = new.date_id and response = 'declined') then
-    update public.dates set status = 'confirmed', updated_at = now() where id = new.date_id and status = 'pending';
+  select d.starts_at into start_time from public.dates d where d.id = new.date_id;
+  select count(*) filter (where response = 'accepted'), count(*) filter (where profile_id <> d.creator_id), count(*) filter (where profile_id <> d.creator_id and response = 'declined')
+    into accepted_count, invited_count, declined_count
+    from public.date_participants p join public.dates d on d.id = p.date_id where p.date_id = new.date_id;
+  if invited_count > 0 and declined_count = invited_count then
+    update public.dates set status = 'cancelled', cancellation_reason = coalesce(cancellation_reason, 'Không còn người tham gia.'), updated_at = now() where id = new.date_id and status in ('pending','upcoming');
+  elsif accepted_count >= 2 and now() < start_time then
+    update public.dates set status = 'upcoming', updated_at = now() where id = new.date_id and status = 'pending';
   end if;
   return new;
 end;
@@ -241,9 +248,10 @@ create or replace function public.enforce_date_lifecycle()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if old.status = new.status then return new; end if;
-  if (old.status = 'pending' and new.status in ('confirmed','cancelled'))
-    or (old.status = 'confirmed' and new.status in ('in_progress','cancelled'))
-    or (old.status = 'in_progress' and new.status in ('completed','failed')) then return new; end if;
+  if new.status = 'cancelled' and (new.cancellation_reason is null or char_length(trim(new.cancellation_reason)) = 0 or char_length(new.cancellation_reason) > 300) then raise exception 'Lý do hủy bắt buộc, tối đa 300 ký tự.' using errcode = 'check_violation'; end if;
+  if (old.status = 'pending' and new.status in ('upcoming','awaiting_review','cancelled'))
+    or (old.status = 'upcoming' and new.status in ('awaiting_review','cancelled'))
+    or (old.status = 'awaiting_review' and new.status in ('completed','cancelled')) then return new; end if;
   raise exception 'Chuyển trạng thái cuộc hẹn không hợp lệ: % -> %', old.status, new.status using errcode = 'check_violation';
 end;
 $$;
@@ -254,7 +262,7 @@ returns public.date_status language plpgsql security definer set search_path = p
 declare current_status public.date_status; start_time timestamptz;
 begin
   select status, starts_at into current_status, start_time from public.dates where id = target_date_id;
-  if current_status = 'confirmed' and now() >= start_time then update public.dates set status = 'in_progress', updated_at = now() where id = target_date_id returning status into current_status; end if;
+  if current_status in ('pending','upcoming') and now() >= start_time then update public.dates set status = 'awaiting_review', updated_at = now() where id = target_date_id returning status into current_status; end if;
   return current_status;
 end;
 $$;

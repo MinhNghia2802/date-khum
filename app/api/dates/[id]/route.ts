@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 
 const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("respond"), response: z.enum(["accepted", "declined"]) }),
-  z.object({ action: z.literal("status"), status: z.enum(["completed", "failed", "cancelled"]) }),
+  z.object({ action: z.literal("status"), status: z.enum(["completed", "cancelled"]), reason: z.string().trim().max(300).optional() }).superRefine((value, context) => { if (value.status === "cancelled" && !value.reason) context.addIssue({ code: "custom", path: ["reason"], message: "Lý do hủy là bắt buộc." }); }),
 ]);
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -17,7 +17,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       const { error } = await supabase.from("date_participants").update({ response: body.response, responded_at: new Date().toISOString() }).eq("date_id", id).eq("profile_id", auth.user.id);
       if (error) throw error;
     } else {
-      const { error } = await supabase.from("dates").update({ status: body.status, updated_at: new Date().toISOString() }).eq("id", id).eq("creator_id", auth.user.id);
+      const { error } = await supabase.from("dates").update({ status: body.status, cancellation_reason: body.status === "cancelled" ? body.reason : null, updated_at: new Date().toISOString() }).eq("id", id).eq("creator_id", auth.user.id);
       if (error) throw error;
     }
     return NextResponse.json({ ok: true });
