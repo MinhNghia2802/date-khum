@@ -34,6 +34,13 @@
   * **Cùng kích thước hàng ngang (Equal Height & Width):** Tất cả các block/card nội dung được xếp ngang hàng nhau **BẮT BUỘC PHẢI CÓ CÙNG SIZE CHIỀU CAO** (`h-full`, `items-stretch`, `grid grid-cols-...`).
   * **Tuyệt đối không "thò thụt":** Không để xảy ra tình trạng mỗi block một kích thước lộn xộn, lệch hàng hay đứt gãy bố cục.
   * Tuân thủ hệ quy chuẩn khoảng cách (spacing scale thống nhất: `gap-4`, `gap-6`, `p-4`, `p-6`).
+* **Quy Tắc Hover & Animation (BẮT BUỘC):**
+  * Hover chỉ được thay đổi **màu chữ/nền, opacity, border, box-shadow, filter hoặc glow**; trạng thái focus phải dùng `focus-visible` rõ ràng và tương đương hover về khả năng nhận biết.
+  * **Không dùng `scale-*`, `translate-*`, thay đổi width/height/padding/margin hoặc transform làm dịch chuyển/phóng to** trên hover, focus hay active. Mọi tương tác phải giữ nguyên hình học và vị trí của block để Grid không rung, lệch hoặc đứt gãy.
+  * Transition tương tác dùng thời lượng **160–220ms**, ưu tiên `ease-out`, và chỉ khai báo các thuộc tính thật sự thay đổi; không dùng `transition-all`.
+  * Animation xuất hiện nội dung chỉ dùng **fade bằng opacity**, tối đa **480ms**, chạy một lần; không làm nội dung trượt, nảy, phóng to hoặc tạo layout shift.
+  * Chỉ cho phép animation lặp vô hạn khi truyền đạt trạng thái đang xử lý, ví dụ `animate-spin` cho biểu tượng loading hoặc `animate-pulse` cho skeleton; dừng ngay khi trạng thái kết thúc.
+  * Bắt buộc hỗ trợ `prefers-reduced-motion: reduce`: vô hiệu hóa chuyển động không thiết yếu, rút ngắn animation/transition và không phụ thuộc riêng vào animation để truyền đạt thông tin.
 
 ---
 
@@ -62,24 +69,32 @@
 * **KHÔNG:** Không làm OTP SMS, không làm đăng nhập mạng xã hội (Google, Facebook...), không áp đặt độ phức tạp mật khẩu phiền toái.
 
 ### 2. Hệ thống Bạn bè (Friendship)
-* **Giới hạn cứng:** Mỗi tài khoản có **TỐI ĐA 10 BẠN BÈ**. Khi đã đủ 10 bạn, hệ thống phải chặn không cho gửi hoặc chấp nhận thêm lời mời kết bạn mới (kèm thông báo rõ ràng).
+* **Giới hạn bạn bè:** ❌ Không giới hạn số lượng bạn bè.
 * **Tìm kiếm bạn bè:** Tìm chính xác hoặc gần đúng theo **Số điện thoại** hoặc **Username**.
+* **Chi tiết bạn bè `/friends/[profileId]`:** Chỉ hai bên của friendship `accepted` được truy cập. Hiển thị ngày kết bạn từ `responded_at`, số ngày bạn bè theo ngày lịch Việt Nam, tổng cuộc hẹn có cả hai participant và tổng cuộc hẹn `completed` mà cả hai `accepted`; danh sách cuộc hẹn phải phân trang và kiểm tra quyền ở server.
+* **Công nợ theo hóa đơn & Đối soát tập trung:** Phải tách `payer_id` khỏi `uploader_id`; tạo duy nhất một debt cho `(receipt_id, creditor_id, debtor_id)`, số nguyên VND > 0. Không tự bù trừ công nợ hai chiều. Công nợ sau khi unfriend hoặc trong cuộc hẹn nhóm được quản lý & đối soát qua trang/modal **Công Nợ Tập Trung** (`/expenses` hoặc `/debts`) hoặc màn `/dates/[id]`.
+* **Thanh toán:** Chỉ cho phép `unpaid → submitted → confirmed` hoặc `submitted → rejected → submitted`. Người nợ submit, chủ nợ confirm/reject; reject bắt buộc lý do 1–300 ký tự. Mọi transition có audit, idempotency, concurrency check và notification chống trùng.
+* **QR:** Chỉ người nợ được xem QR của chủ nợ cho đúng debt; QR dùng đúng số tiền và mã nội dung duy nhất. Không tạo QR khi thiếu cấu hình ngân hàng và không làm lộ dữ liệu ngoài phạm vi hai bên.
 
 ### 3. Vòng đời Cuộc hẹn (Date Lifecycle)
 * **Trạng thái cuộc hẹn:**
-  * `Pending`: Chờ tất cả bạn bè được mời bấm xác nhận tham gia.
-  * `Confirmed`: 100% người được mời đã xác nhận.
-  * `InProgress`: Đang trong khoảng thời gian diễn ra cuộc hẹn.
-  * `Completed`: Người tạo xác nhận cuộc hẹn thành công $\rightarrow$ **Cộng 1 điểm bạn bè cho tất cả người tham gia**.
-  * `Failed`: Người tạo xác nhận cuộc hẹn thất bại.
-  * `Cancelled`: Người tạo hủy cuộc hẹn (chỉ khả dụng khi đang ở `Pending` hoặc `Confirmed`).
+  * `Pending` (Chờ xác nhận): trạng thái ngay sau khi tạo.
+  * `Upcoming` (Sắp diễn ra): chỉ khi chưa đến `starts_at` và có ít nhất 02 người xác nhận tham gia. Nếu có người từ chối nhưng vẫn còn từ 02 người xác nhận, vẫn là `Upcoming`; không bắt buộc 100% đồng ý.
+  * `Cancelled` (Đã hủy): nếu chỉ có 01 người được mời và họ từ chối, hoặc tất cả người được mời từ chối; cũng dùng khi người tạo xác nhận cuộc hẹn không hoàn thành hoặc khi quá giờ `starts_at` mà < 2 người `accepted`. Hủy thủ công do user gõ 1–300 ký tự; Hủy tự động bởi hệ thống tự gán lý do mặc định chuẩn.
+  * `AwaitingReview` (Chờ đánh giá): tự động gán khi hiện tại vượt qua `starts_at` **VÀ có ít nhất 02 người `accepted`**.
+  * `Completed` (Hoàn thành): người tạo xác nhận hoàn thành từ `AwaitingReview` $\rightarrow$ **Cộng 1 điểm bạn bè cho tất cả cặp người tham gia đang là bạn bè**.
+  * `confirmed_count` đếm các participant có `response = accepted`. **Người tạo cuộc hẹn LUÔN LUÔN mặc định là 1 participant với `response = accepted` ban đầu.** Khi nhiều điều kiện cùng đúng, ưu tiên `Cancelled` do không đủ người / quá giờ, rồi `AwaitingReview`, rồi `Upcoming`, cuối cùng giữ `Pending`.
 * **Dress Code:** Tùy chọn, tối đa chọn **3 màu** từ danh sách 13 màu cố định (*Đen, Trắng, Đỏ, Xanh dương, Xanh lá, Vàng, Hồng, Cam, Tím, Nâu, Xám, Be, Navy*).
 
 ### 4. Điểm Bạn Bè & Huy Hiệu (Gamification)
 * Điểm bạn bè được tính **song phương giữa từng cặp bạn bè**.
 * **Chỉ tăng, KHÔNG BAO GIỜ bị trừ**.
-* Hoàn thành 1 Date $\rightarrow$ Mọi cặp người tham gia trong Date đó đều được cộng +1 điểm với nhau.
+* Hoàn thành 1 Date $\rightarrow$ Mọi cặp người tham gia là bạn bè hợp lệ trong Date đó đều được cộng +1 điểm với nhau.
 * Hiển thị hệ thống Huy hiệu (Badges) vinh danh khi đạt các cột mốc.
+* **Chuỗi hẹn hò theo cặp:** Mỗi cặp bạn bè phải có ít nhất 01 cuộc hẹn `Completed` mà cả hai đều `accepted` trong mỗi tuần lịch Thứ Hai–Chủ Nhật (`Asia/Ho_Chi_Minh`) để giữ chuỗi. Một tuần chỉ cộng tối đa 1; bỏ lỡ trọn một tuần thì `current_streak = 0`, nhưng giữ `longest_streak`.
+* Cuộc hẹn nhóm tính chuỗi cho các cặp thành viên đang là bạn bè hợp lệ `accepted`; xử lý phải idempotent và dùng cặp canonical `user_low_id`–`user_high_id`.
+* Dashboard hiển thị ngăn xếp top 5 chuỗi đang hoạt động với user hiện tại, sắp xếp theo `current_streak`, `longest_streak`, tuần gần nhất rồi tên; tuyệt đối không dùng tổng số cuộc hẹn hoàn thành thay cho chuỗi.
+* **Block Điểm gắn kết:** Lấy top 5 bạn bè theo điểm song phương giảm dần (hòa điểm thì tên A–Z), giữ nguyên kích thước card và chỉ hiển thị 01 người mỗi lần. Tự chuyển bản ghi sau mỗi 10 giây, lặp vòng, tạm dừng khi tab ẩn; chỉ dùng fade opacity và tuân thủ `prefers-reduced-motion`.
 
 ### 5. Chia Bill Nâng Cao với AI Gemini (OCR)
 * Tải ảnh hóa đơn $\rightarrow$ Gửi lên Gemini API với Structured Prompt $\rightarrow$ Trả về JSON gồm:
@@ -89,6 +104,7 @@
   * Giảm giá / Khuyến mãi / Voucher
 * Cho phép gán từng món cho người cụ thể hoặc chia đều.
 * Tự động trừ khuyến mãi và chia đều thuế/phí theo tỷ lệ phần trăm tiền món của từng người.
+* **Thuật toán xử lý phần dư làm tròn (Rounding Remainder):** Làm tròn `Math.floor` về số nguyên VND; dồn chênh lệch phần dư 1–2 VND vào phần tiền của Người trả hóa đơn (`payer_id`). Không tạo công nợ cho người có số tiền `= 0 VND`.
 
 ---
 
@@ -98,9 +114,11 @@
 - [ ] Bố cục giao diện tuân thủ Grid System: Các block nội dung ngang hàng có cùng chiều cao (equal height), không bị thò thụt hay lệch kích thước.
 - [ ] Giao diện đúng mã màu `#1C1540`, `#FF61BF`, `#F2EDE3` và thuần Dark Mode.
 - [ ] Không có text Tiếng Anh trên UI người dùng.
-- [ ] Giới hạn tối đa 10 bạn bè hoạt động chính xác.
+- [ ] Hệ thống bạn bè không giới hạn số lượng, kết bạn/hủy kết bạn hoạt động chính xác.
+- [ ] Màn chi tiết bạn bè tính đúng ngày kết bạn, số ngày, thống kê/lịch sử cuộc hẹn và chỉ hai bên có quyền truy cập.
+- [ ] Công nợ, QR và vòng đời `unpaid/submitted/rejected/confirmed` đúng vai trò debtor/creditor, có audit, idempotency, RLS và notification.
 - [ ] Luồng tạo Date, chọn bạn bè, chọn Dresscode (tối đa 3 màu) hoạt động mượt mà.
-- [ ] OCR hóa đơn bóc tách chính xác và bảng tính chia tiền chuẩn từng đồng (VND).
+- [ ] OCR hóa đơn bóc tách chính xác và bảng tính chia tiền chuẩn từng đồng (VND), phần dư dồn vào payer.
 - [ ] Realtime Chat và Realtime Thông báo hoạt động không bị lag/duplicate tin nhắn.
 - [ ] Responsive hoàn hảo trên màn hình điện thoại (mobile viewport).
 - [ ] Code sạch, có typing đầy đủ trong TypeScript, không có lỗi linter/build.

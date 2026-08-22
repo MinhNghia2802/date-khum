@@ -1,9 +1,8 @@
 export type DateStatus =
   | "pending"
-  | "confirmed"
-  | "in_progress"
+  | "upcoming"
+  | "awaiting_review"
   | "completed"
-  | "failed"
   | "cancelled";
 
 export type Profile = {
@@ -15,6 +14,10 @@ export type Profile = {
   friendshipScore?: number;
   status?: "friend" | "pending" | "none";
   friendshipId?: string;
+  bankCode?: string;
+  bankAccountNumber?: string;
+  bankAccountName?: string;
+  participantResponse?: "pending" | "accepted" | "declined";
 };
 
 export type DateActivity = {
@@ -38,6 +41,61 @@ export type DatePlan = {
   participants: Profile[];
   dressCode: string[];
   activities: DateActivity[];
+};
+
+export type FriendshipStreak = {
+  friend: Profile;
+  currentStreak: number;
+  longestStreak: number;
+  lastQualifiedWeek: string;
+};
+
+export type SharedDate = {
+  id: string;
+  title: string;
+  startsAt: string;
+  status: DateStatus;
+  creatorId: string;
+  currentResponse: string;
+  friendResponse: string;
+  participantCount: number;
+};
+
+export type DebtStatus = "unpaid" | "submitted" | "rejected" | "confirmed";
+
+export type Debt = {
+  id: string;
+  receiptId: string;
+  amount: number;
+  status: DebtStatus;
+  creditorId: string;
+  debtorId: string;
+  paymentCode: string;
+  merchantName?: string;
+  receiptTotal: number;
+  dateId: string;
+  dateTitle: string;
+  createdAt: string;
+  rejectionReason?: string;
+  creditorName?: string;
+  debtorName?: string;
+  bankCode?: string;
+  bankAccountNumber?: string;
+  bankAccountName?: string;
+};
+
+export type FriendDetail = {
+  friend: Profile;
+  friendshipId: string;
+  friendsSince: string;
+  friendshipDays: number;
+  friendshipScore: number;
+  currentStreak: number;
+  longestStreak: number;
+  totalSharedDates: number;
+  completedSharedDates: number;
+  sharedDates: SharedDate[];
+  nextCursor?: string;
 };
 
 export type BillItem = {

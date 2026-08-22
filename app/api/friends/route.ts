@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { normalizeVietnamPhone, toVietnamLocalPhone } from "@/lib/utils";
 
 function maskPhone(phone: string) {
-  return phone.length >= 7 ? `${phone.slice(0, 4)} ••• ${phone.slice(-3)}` : phone;
+  const localPhone = toVietnamLocalPhone(phone);
+  return localPhone.length >= 7 ? `${localPhone.slice(0, 4)} ••• ${localPhone.slice(-3)}` : localPhone;
 }
 
 export async function GET(request: Request) {
@@ -12,10 +14,24 @@ export async function GET(request: Request) {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return NextResponse.json({ message: "Bạn cần đăng nhập." }, { status: 401 });
-  const normalized = query.startsWith("@") ? query.toLowerCase() : query;
-  const { data, error } = await supabase.from("profiles").select("id,full_name,username,phone,avatar_url").neq("id", auth.user.id).or(`username.ilike.%${normalized}%,phone.ilike.%${query.replace(/\s/g, "")}%`).limit(1).maybeSingle();
+  const phoneDigits = query.replace(/\D/g, "");
+  const isPhoneQuery = phoneDigits.length >= 9;
+  const baseQuery = supabase.from("profiles").select("id,full_name,username,phone,avatar_url").neq("id", auth.user.id);
+  const result = isPhoneQuery
+    ? await baseQuery.in("phone", Array.from(new Set([
+        toVietnamLocalPhone(query),
+        normalizeVietnamPhone(query),
+        normalizeVietnamPhone(query).replace(/^\+/, ""),
+        phoneDigits.replace(/^0/, ""),
+      ]))).limit(1).maybeSingle()
+    : await baseQuery.ilike("username", `%${query.toLowerCase()}%`).limit(1).maybeSingle();
+  const { data, error } = result;
   if (error) return NextResponse.json({ message: error.message }, { status: 400 });
-  return NextResponse.json({ profile: data ? { id: data.id, fullName: data.full_name, username: data.username, phone: maskPhone(data.phone), avatarUrl: data.avatar_url, status: "none" } : null });
+  if (!data) return NextResponse.json({ profile: null });
+  const { data: relation } = await supabase.from("friendships").select("id,status").or(`and(requester_id.eq.${auth.user.id},addressee_id.eq.${data.id}),and(requester_id.eq.${data.id},addressee_id.eq.${auth.user.id})`).maybeSingle();
+  const pair = [auth.user.id, data.id].sort();
+  const { data: score } = await supabase.from("friendship_scores").select("score").eq("user_low_id", pair[0]).eq("user_high_id", pair[1]).maybeSingle();
+  return NextResponse.json({ profile: { id: data.id, fullName: data.full_name, username: data.username, phone: maskPhone(data.phone), avatarUrl: data.avatar_url, friendshipScore: score?.score ?? 0, friendshipId: relation?.id, status: relation?.status === "accepted" ? "friend" : relation?.status === "pending" ? "pending" : "none" } });
 }
 
 export async function POST(request: Request) {

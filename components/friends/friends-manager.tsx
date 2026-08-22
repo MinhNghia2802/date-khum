@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Check, Search, UserMinus, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar } from "@/components/ui/avatar";
@@ -31,10 +32,6 @@ export function FriendsManager({ initialFriends, initialRequests }: { initialFri
   }
 
   async function acceptRequest(person: Profile) {
-    if (friends.length >= 10) {
-      toast.error("Bạn đã có đủ 10 người bạn", { description: "Hãy hủy kết bạn với một người trước khi chấp nhận lời mời mới." });
-      return;
-    }
     if (isSupabaseConfigured && person.friendshipId) {
       const response = await fetch("/api/friends", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ friendshipId: person.friendshipId, response: "accepted" }) });
       const data = await response.json().catch(() => ({}));
@@ -45,8 +42,16 @@ export function FriendsManager({ initialFriends, initialRequests }: { initialFri
     toast.success(`Bạn và ${person.fullName} đã trở thành bạn bè!`);
   }
 
+  async function declineRequest(person: Profile) {
+    if (isSupabaseConfigured && person.friendshipId) {
+      const response = await fetch("/api/friends", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ friendshipId: person.friendshipId, response: "declined" }) });
+      if (!response.ok) { toast.error("Chưa thể từ chối lời mời lúc này"); return; }
+    }
+    setRequests((items) => items.filter((item) => item.id !== person.id));
+    toast.success("Đã từ chối lời mời kết bạn");
+  }
+
   async function sendRequest(person: Profile) {
-    if (friends.length >= 10) { toast.error("Bạn đã có đủ 10 người bạn"); return; }
     if (isSupabaseConfigured) {
       const response = await fetch("/api/friends", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ profileId: person.id }) });
       const data = await response.json().catch(() => ({}));
@@ -75,7 +80,7 @@ export function FriendsManager({ initialFriends, initialRequests }: { initialFri
         {searchResult && (
           <div className="mt-4 flex flex-col gap-3 rounded-xl border border-[#ff61bf]/20 bg-[#ff61bf]/[0.05] p-4 sm:flex-row sm:items-center">
             <div className="flex flex-1 items-center gap-3"><Avatar name={searchResult.fullName} /><div><p className="text-sm font-semibold">{searchResult.fullName}</p><p className="text-xs text-[#8f88a8]">{searchResult.username} · {searchResult.phone}</p></div></div>
-            <Button size="sm" onClick={() => sendRequest(searchResult)}><UserPlus /> Kết bạn</Button>
+            {searchResult.status === "friend" ? <Button asChild size="sm" variant="secondary"><Link href={`/friends/${searchResult.id}`}>Xem chi tiết</Link></Button> : searchResult.status === "pending" ? <Badge variant="neutral">Đang chờ phản hồi</Badge> : <Button size="sm" onClick={() => sendRequest(searchResult)}><UserPlus /> Kết bạn</Button>}
           </div>
         )}
       </Card>
@@ -88,7 +93,7 @@ export function FriendsManager({ initialFriends, initialRequests }: { initialFri
               <Card key={person.id} className="flex h-full items-center gap-3 p-4">
                 <Avatar name={person.fullName} />
                 <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{person.fullName}</p><p className="text-xs text-[#8f88a8]">{person.username}</p></div>
-                <Button variant="ghost" size="icon" aria-label={`Từ chối ${person.fullName}`} onClick={() => setRequests((items) => items.filter((item) => item.id !== person.id))}><X /></Button>
+                <Button variant="ghost" size="icon" aria-label={`Từ chối ${person.fullName}`} onClick={() => void declineRequest(person)}><X /></Button>
                 <Button size="icon" aria-label={`Chấp nhận ${person.fullName}`} onClick={() => acceptRequest(person)}><Check /></Button>
               </Card>
             ))}
@@ -97,12 +102,12 @@ export function FriendsManager({ initialFriends, initialRequests }: { initialFri
       )}
 
       <section>
-        <div className="mb-3 flex items-center justify-between"><div><h2 className="font-bold">Hội bạn của bạn</h2><p className="mt-1 text-xs text-[#8f88a8]">{friends.length}/10 người bạn</p></div><div className="h-2 w-28 overflow-hidden rounded-full bg-white/[0.07]"><div className="h-full rounded-full bg-[#ff61bf]" style={{ width: `${friends.length * 10}%` }} /></div></div>
+        <div className="mb-3 flex items-center justify-between"><div><h2 className="font-bold">Hội bạn của bạn</h2><p className="mt-1 text-xs text-[#8f88a8]">{friends.length} người bạn</p></div></div>
         <div className="grid auto-rows-fr gap-3 md:grid-cols-2 xl:grid-cols-3">
           {friends.map((person) => (
             <Card key={person.id} className="group flex h-full items-center gap-3 p-4">
               <Avatar name={person.fullName} className="size-11" />
-              <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{person.fullName}</p><p className="mt-0.5 text-xs text-[#8f88a8]">{person.username} · {person.phone}</p><p className="mt-2 text-xs font-medium text-[#ff8bce]">{person.friendshipScore} điểm gắn kết</p></div>
+              <Link href={`/friends/${person.id}`} className="min-w-0 flex-1 rounded-lg"><p className="truncate text-sm font-semibold">{person.fullName}</p><p className="mt-0.5 text-xs text-[#8f88a8]">{person.username} · {person.phone}</p><p className="mt-2 text-xs font-medium text-[#ff8bce]">{person.friendshipScore} điểm gắn kết</p></Link>
               <Button variant="ghost" size="icon" className="opacity-70 sm:opacity-0 sm:group-hover:opacity-100" aria-label={`Hủy kết bạn với ${person.fullName}`} onClick={() => removeFriend(person)}><UserMinus /></Button>
             </Card>
           ))}

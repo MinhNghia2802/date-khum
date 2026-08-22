@@ -1,9 +1,14 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { z } from "zod";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return NextResponse.json({ message: "Bạn cần đăng nhập." }, { status: 401 });
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return NextResponse.json({ message: "Gemini chưa được cấu hình." }, { status: 503 });
   const form = await request.formData();
@@ -29,7 +34,8 @@ export async function POST(request: Request) {
         },
       },
     });
-    return NextResponse.json(JSON.parse(response.text ?? "{}"));
+    const billSchema = z.object({ merchantName: z.string(), items: z.array(z.object({ id: z.string(), name: z.string().min(1), quantity: z.number().positive(), unitPrice: z.number().int().nonnegative(), total: z.number().int().nonnegative(), assigneeIds: z.array(z.string()) })), subtotal: z.number().int().nonnegative(), tax: z.number().int().nonnegative(), serviceFee: z.number().int().nonnegative(), discount: z.number().int().nonnegative(), total: z.number().int().nonnegative(), confidence: z.number().min(0).max(1) });
+    return NextResponse.json(billSchema.parse(JSON.parse(response.text ?? "{}")));
   } catch (error) {
     const message = error instanceof Error ? error.message : "Không thể đọc hóa đơn.";
     return NextResponse.json({ message }, { status: 502 });

@@ -1,6 +1,6 @@
 import type { ScannedBill } from "@/types";
 
-export function calculateBillShares(bill: ScannedBill, participantIds: string[]) {
+export function calculateBillShares(bill: ScannedBill, participantIds: string[], payerId?: string) {
   const itemShares = new Map<string, number>();
   participantIds.forEach((id) => itemShares.set(id, 0));
 
@@ -20,13 +20,14 @@ export function calculateBillShares(bill: ScannedBill, participantIds: string[])
   const adjustments = bill.tax + bill.serviceFee - bill.discount;
   const result = participantIds.map((id) => {
     const items = itemShares.get(id) ?? 0;
-    const adjustment = subtotal ? Math.round((items / subtotal) * adjustments) : 0;
+    const adjustment = subtotal ? Math.floor((items / subtotal) * adjustments) : 0;
     return { participantId: id, itemTotal: items, adjustment, total: items + adjustment };
   });
 
   const expected = bill.total;
   const actual = result.reduce((sum, row) => sum + row.total, 0);
-  if (result.length && expected !== actual) result[0].total += expected - actual;
+  const remainderRecipient = result.find((row) => row.participantId === payerId) ?? result[0];
+  if (remainderRecipient && expected !== actual) remainderRecipient.total += expected - actual;
   return result;
 }
 

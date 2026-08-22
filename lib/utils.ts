@@ -36,3 +36,16 @@ export function normalizeUsername(username: string) {
   const cleaned = username.trim().replace(/^@+/, "").toLowerCase();
   return `@${cleaned}`;
 }
+
+export function normalizeVietnamPhone(phone: string) {
+  const cleaned = phone.trim().replace(/[^\d+]/g, "");
+  if (cleaned.startsWith("+84")) return cleaned;
+  if (cleaned.startsWith("84")) return `+${cleaned}`;
+  if (cleaned.startsWith("0")) return `+84${cleaned.slice(1)}`;
+  return cleaned;
+}
+
+export function toVietnamLocalPhone(phone: string) {
+  const normalized = normalizeVietnamPhone(phone);
+  return normalized.startsWith("+84") ? `0${normalized.slice(3)}` : normalized;
+}

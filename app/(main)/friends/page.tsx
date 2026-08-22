@@ -6,5 +6,5 @@ export const metadata = { title: "Bạn bè" };
 
 export default async function FriendsPage() {
   const data = await getFriendsData();
-  return <div className="animate-float-in"><PageHeading title="Hội bạn thân" description="Tìm bạn bằng số điện thoại hoặc username. Mỗi tài khoản có tối đa 10 người bạn." /><FriendsManager initialFriends={data.friends} initialRequests={data.requests} /></div>;
+  return <div className="animate-float-in"><PageHeading title="Hội bạn thân" description="Tìm và kết nối bạn bè bằng số điện thoại hoặc username." /><FriendsManager initialFriends={data.friends} initialRequests={data.requests} /></div>;
 }

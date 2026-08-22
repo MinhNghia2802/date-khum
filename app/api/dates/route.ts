@@ -3,7 +3,11 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 
 const activitySchema = z.object({ title: z.string().min(1), location: z.string().optional(), referenceUrl: z.string().optional(), startTime: z.string().optional() });
-const dateSchema = z.object({ title: z.string().min(1).max(80), description: z.string().max(500), startsAt: z.string(), endsAt: z.string(), participantIds: z.array(z.string()).min(1), dressCode: z.array(z.string()).max(3), activities: z.array(activitySchema) });
+const dressColors = ["Đen","Trắng","Đỏ","Xanh dương","Xanh lá","Vàng","Hồng","Cam","Tím","Nâu","Xám","Be","Navy"] as const;
+const dateSchema = z.object({ title: z.string().trim().min(1).max(80), description: z.string().max(500), startsAt: z.string().datetime({ local: true }), endsAt: z.string().datetime({ local: true }), participantIds: z.array(z.string().uuid()).min(1), dressCode: z.array(z.enum(dressColors)).max(3), activities: z.array(activitySchema) }).superRefine((value, context) => {
+  if (new Date(value.endsAt) <= new Date(value.startsAt)) context.addIssue({ code: "custom", path: ["endsAt"], message: "Thời gian kết thúc phải sau thời gian bắt đầu." });
+  if (new Set(value.participantIds).size !== value.participantIds.length) context.addIssue({ code: "custom", path: ["participantIds"], message: "Danh sách người tham gia bị trùng." });
+});
 
 export async function POST(request: Request) {
   try {

@@ -22,6 +22,7 @@
 * `Text`: `#F2EDE3`
 * `Font`: Inter (Sans-serif)
 * `Grid System & Layout`: Bắt buộc theo CSS Grid / Flexbox chuẩn. Các block nội dung ngang hàng phải có **cùng kích thước chiều cao (Equal Height)**, không được thò thụt, lệch hàng.
+* `Hover & Animation`: Chỉ sử dụng animation phát sáng/đổi màu (glow/color/opacity/border) cho các hiệu ứng hover. **Tuyệt đối không sử dụng các animation làm thay đổi kích thước block** (như phóng to nhẹ `scale-*` khi hover).
 
 ---
 

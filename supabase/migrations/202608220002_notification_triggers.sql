@@ -30,7 +30,7 @@ returns trigger language plpgsql security definer set search_path = public as $$
 declare receiver uuid; status_text text;
 begin
   if old.status = new.status then return new; end if;
-  status_text := case new.status when 'confirmed' then 'Mọi người đã xác nhận tham gia.' when 'in_progress' then 'Cuộc hẹn đang bắt đầu rồi!' when 'completed' then 'Cuộc hẹn đã hoàn thành, mỗi cặp được cộng 1 điểm.' when 'failed' then 'Cuộc hẹn được ghi nhận là không thành công.' when 'cancelled' then 'Người tạo đã hủy cuộc hẹn.' else 'Trạng thái cuộc hẹn vừa thay đổi.' end;
+  status_text := case new.status when 'upcoming' then 'Cuộc hẹn sắp diễn ra.' when 'awaiting_review' then 'Cuộc hẹn đang chờ đánh giá.' when 'completed' then 'Cuộc hẹn đã hoàn thành, mỗi cặp được cộng 1 điểm.' when 'cancelled' then 'Cuộc hẹn đã bị hủy.' else 'Trạng thái cuộc hẹn vừa thay đổi.' end;
   for receiver in select profile_id from public.date_participants where date_id = new.id and profile_id <> new.creator_id loop
     insert into public.notifications(recipient_id, actor_id, kind, title, body, entity_id) values(receiver, new.creator_id, 'date_status', new.title, status_text, new.id);
   end loop;
