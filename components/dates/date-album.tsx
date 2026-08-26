@@ -1,64 +1,18 @@
 "use client";
-
-import { useEffect, useRef, useState } from "react";
+import { useCallback,useEffect,useRef,useState } from "react";
 import Image from "next/image";
-import { Camera, ImagePlus, Trash2, Upload } from "lucide-react";
+import { ChevronLeft,ChevronRight,Download,ImagePlus,LoaderCircle,Trash2,X } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { createClient } from "@/lib/supabase/client";
-
-type Photo = { id: string; url: string; name: string; storagePath?: string; uploaderId?: string };
-
-export function DateAlbum({ dateId, currentUserId }: { dateId: string; currentUserId: string }) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [photos, setPhotos] = useState<Photo[]>([]);
-  useEffect(() => {
-    if (!isSupabaseConfigured) return;
-    const supabase = createClient();
-    void (async () => {
-      const { data } = await supabase.from("date_photos").select("id,storage_path,uploader_id").eq("date_id", dateId).order("created_at");
-      if (!data?.length) return;
-      const loaded = await Promise.all(data.map(async (item) => { const { data: signed } = await supabase.storage.from("date-photos").createSignedUrl(item.storage_path, 3600); return { id: item.id, storagePath: item.storage_path, uploaderId: item.uploader_id, name: item.storage_path.split("/").pop() ?? "Ảnh kỷ niệm", url: signed?.signedUrl ?? "" }; }));
-      setPhotos(loaded.filter((item) => item.url));
-    })();
-  }, [dateId]);
-
-  async function addPhotos(files: FileList | null) {
-    if (!files) return;
-    const valid = Array.from(files).filter((file) => file.type.startsWith("image/") && file.size <= 10 * 1024 * 1024);
-    if (!isSupabaseConfigured) {
-      setPhotos((items) => [...items, ...valid.map((file) => ({ id: crypto.randomUUID(), url: URL.createObjectURL(file), name: file.name }))]);
-      if (valid.length) toast.success(`Đã thêm ${valid.length} ảnh vào album`);
-      return;
-    }
-    const supabase = createClient();
-    let uploaded = 0;
-    for (const file of valid) {
-      const path = `${currentUserId}/${dateId}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "-")}`;
-      const { error } = await supabase.storage.from("date-photos").upload(path, file);
-      if (error) continue;
-      const { data: row } = await supabase.from("date_photos").insert({ date_id: dateId, uploader_id: currentUserId, storage_path: path }).select("id").single();
-      const { data: signed } = await supabase.storage.from("date-photos").createSignedUrl(path, 3600);
-      if (row && signed?.signedUrl) { setPhotos((items) => [...items, { id: row.id, url: signed.signedUrl, name: file.name, storagePath: path, uploaderId: currentUserId }]); uploaded++; }
-    }
-    if (uploaded) toast.success(`Đã thêm ${uploaded} ảnh vào album`); else toast.error("Chưa thể tải ảnh lên");
-  }
-
-  async function removePhoto(photo: Photo) {
-    if (isSupabaseConfigured && photo.storagePath) {
-      const supabase = createClient();
-      const { error } = await supabase.from("date_photos").delete().eq("id", photo.id);
-      if (error) { toast.error("Bạn chỉ có thể xóa ảnh do mình tải lên"); return; }
-      await supabase.storage.from("date-photos").remove([photo.storagePath]);
-    } else if (photo.url.startsWith("blob:")) URL.revokeObjectURL(photo.url);
-    setPhotos((items) => items.filter((item) => item.id !== photo.id));
-  }
-  return (
-    <div>
-      <div className="mb-4 flex items-center justify-between"><div><h3 className="font-bold">Album của tụi mình</h3><p className="mt-1 text-sm text-[#8f88a8]">Cùng góp ảnh để giữ trọn mọi khoảnh khắc.</p></div><input ref={inputRef} type="file" accept="image/*" multiple className="hidden" onChange={(event) => addPhotos(event.target.files)} /><Button onClick={() => inputRef.current?.click()}><Upload /> Tải ảnh lên</Button></div>
-      {photos.length === 0 ? <Card className="flex min-h-80 flex-col items-center justify-center border-dashed p-6 text-center"><span className="flex size-14 items-center justify-center rounded-2xl bg-[#ff61bf]/10 text-[#ff8bce]"><Camera className="size-7" /></span><h4 className="mt-4 font-bold">Album đang chờ những bức ảnh đầu tiên</h4><p className="mt-2 max-w-sm text-sm leading-6 text-[#8f88a8]">Sau cuộc hẹn, mỗi thành viên đều có thể tải ảnh lên album chung.</p><Button variant="secondary" className="mt-4" onClick={() => inputRef.current?.click()}><ImagePlus /> Chọn ảnh</Button></Card> : <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">{photos.map((photo) => <div key={photo.id} className="group relative aspect-square overflow-hidden rounded-2xl border border-white/[0.08] transition-[border-color,box-shadow] duration-200 ease-out hover:border-[#ff61bf]/30 hover:shadow-[0_12px_36px_rgba(8,4,30,.3)]"><Image src={photo.url} alt={photo.name} fill unoptimized sizes="(max-width: 640px) 50vw, 25vw" className="object-cover transition-[filter] duration-200 ease-out group-hover:brightness-110" /><button onClick={() => removePhoto(photo)} className="absolute right-2 top-2 flex size-8 items-center justify-center rounded-lg bg-[#1c1540]/80 text-red-300 opacity-0 backdrop-blur group-hover:opacity-100" aria-label={`Xóa ${photo.name}`}><Trash2 className="size-4" /></button></div>)}</div>}
-    </div>
-  );
+import { Button } from "@/components/ui/button"; import { Card } from "@/components/ui/card"; import { Input } from "@/components/ui/input";
+import { convertImageToWebp } from "@/lib/image"; import { createClient } from "@/lib/supabase/client"; import { isSupabaseConfigured } from "@/lib/supabase/config";
+type Reaction={reaction_type:string;user_id:string}; type Photo={id:string;url:string;storagePath:string;caption?:string;uploaderId:string;createdAt:string;reactions:Reaction[]};
+const choices=[{type:"heart",icon:"❤️"},{type:"haha",icon:"😂"},{type:"like",icon:"👍"},{type:"fire",icon:"🔥"}];
+export function DateAlbum({dateId,currentUserId}:{dateId:string;currentUserId:string}){
+ const input=useRef<HTMLInputElement>(null); const [photos,setPhotos]=useState<Photo[]>([]); const [active,setActive]=useState<number>(); const [caption,setCaption]=useState(""); const [uploading,setUploading]=useState(false);
+ const load=useCallback(async()=>{if(!isSupabaseConfigured)return;const supabase=createClient();const {data}=await supabase.from("date_photos").select("id,storage_path,uploader_id,caption,created_at,photo_reactions(reaction_type,user_id)").eq("date_id",dateId).order("created_at");const rows=await Promise.all((data??[]).map(async row=>{const signed=await supabase.storage.from("date-photos").createSignedUrl(row.storage_path,3600);return{id:row.id,url:signed.data?.signedUrl??"",storagePath:row.storage_path,caption:row.caption??undefined,uploaderId:row.uploader_id,createdAt:row.created_at,reactions:(row.photo_reactions??[]) as Reaction[]};}));setPhotos(rows.filter(row=>row.url));},[dateId]);
+ useEffect(()=>{void load();},[load]); useEffect(()=>{if(active===undefined)return;const key=(e:KeyboardEvent)=>{if(e.key==="Escape")setActive(undefined);if(e.key==="ArrowLeft")setActive(i=>i===undefined?i:(i+photos.length-1)%photos.length);if(e.key==="ArrowRight")setActive(i=>i===undefined?i:(i+1)%photos.length);};window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);},[active,photos.length]);
+ async function upload(files:FileList|null){if(!files)return;const selected=Array.from(files);if(selected.length>10||photos.length+selected.length>10){toast.error(`Album chỉ được có tối đa 10 ảnh`);return;}if(selected.some(f=>f.size>5*1024*1024)){toast.error("Mỗi ảnh phải nhỏ hơn 5 MB");return;}setUploading(true);const supabase=createClient();let done=0;for(const original of selected){try{const image=await convertImageToWebp(original);const path=`${currentUserId}/${dateId}/${crypto.randomUUID()}.webp`;const stored=await supabase.storage.from("date-photos").upload(path,image.file);if(stored.error)throw stored.error;const row=await supabase.from("date_photos").insert({date_id:dateId,uploader_id:currentUserId,storage_path:path,photo_url:path,caption:caption.trim()||null,width:image.width,height:image.height});if(row.error){await supabase.storage.from("date-photos").remove([path]);throw row.error;}done++;}catch(error){toast.error("Có ảnh chưa thể tải lên",{description:error instanceof Error?error.message:undefined});}}setUploading(false);setCaption("");await load();if(done)toast.success(`Đã thêm ${done} ảnh WEBP`);}
+ async function remove(photo:Photo){const supabase=createClient();const result=await supabase.from("date_photos").delete().eq("id",photo.id);if(result.error){toast.error("Bạn không có quyền xóa ảnh này");return;}await supabase.storage.from("date-photos").remove([photo.storagePath]);setActive(undefined);await load();}
+ async function react(photo:Photo,type:string){const result=await createClient().rpc("toggle_photo_reaction",{target_photo_id:photo.id,target_type:type});if(result.error)toast.error("Chưa thể thả cảm xúc");else await load();} const photo=active===undefined?undefined:photos[active];
+ return <div className="space-y-4"><Card className="p-4 sm:p-5"><div className="grid gap-3 sm:grid-cols-[1fr_auto]"><div><h3 className="font-bold">Album kỷ niệm</h3><p className="mt-1 text-sm text-[#8f88a8]">Tối đa 10 ảnh, tự động nén sang WEBP.</p></div><div className="flex gap-2"><Input value={caption} maxLength={50} onChange={e=>setCaption(e.target.value)} placeholder="Chú thích, tối đa 50 ký tự"/><input ref={input} className="hidden" type="file" accept="image/*" multiple onChange={e=>void upload(e.target.files)}/><Button disabled={uploading||photos.length>=10} onClick={()=>input.current?.click()}>{uploading?<LoaderCircle className="animate-spin"/>:<ImagePlus/>}{uploading?"Đang tải...":`Thêm ảnh (${photos.length}/10)`}</Button></div></div></Card>{photos.length?<div className="grid auto-rows-fr grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">{photos.map((item,index)=><button key={item.id} onClick={()=>setActive(index)} className="group relative aspect-square h-full overflow-hidden rounded-2xl border border-white/10 transition-[border-color,filter] duration-200 hover:border-[#ff61bf]/50"><Image src={item.url} alt={item.caption||"Ảnh kỷ niệm"} fill unoptimized className="object-cover group-hover:brightness-110"/><span className="absolute bottom-2 right-2 rounded-full bg-[#1c1540]/80 px-2 py-1 text-xs">{item.reactions.length} ❤️</span></button>)}</div>:<Card className="flex min-h-72 flex-col items-center justify-center border-dashed p-6 text-center"><ImagePlus className="size-9 text-[#ff8bce]"/><p className="mt-3 font-semibold">Chưa có ảnh kỷ niệm</p></Card>}{photo&&<div role="dialog" aria-modal="true" className="fixed inset-0 z-50 grid bg-[#0c0820]/95 p-4 lg:grid-cols-[1fr_340px]"><div className="relative flex min-h-0 items-center justify-center"><Image src={photo.url} alt={photo.caption||"Ảnh kỷ niệm"} fill unoptimized className="object-contain"/><Button size="icon" variant="secondary" className="absolute left-3" onClick={()=>setActive((active!+photos.length-1)%photos.length)}><ChevronLeft/></Button><Button size="icon" variant="secondary" className="absolute right-3" onClick={()=>setActive((active!+1)%photos.length)}><ChevronRight/></Button></div><aside className="z-10 flex flex-col gap-4 rounded-2xl bg-[#1c1540] p-5"><Button size="icon" variant="ghost" className="ml-auto" onClick={()=>setActive(undefined)}><X/></Button><div><p className="font-semibold">{photo.caption||"Không có chú thích"}</p><p className="mt-1 text-xs text-[#8f88a8]">{new Date(photo.createdAt).toLocaleString("vi-VN")}</p></div><div className="flex flex-wrap gap-2">{choices.map(item=><Button key={item.type} size="sm" variant={photo.reactions.some(r=>r.user_id===currentUserId&&r.reaction_type===item.type)?"primary":"secondary"} onClick={()=>void react(photo,item.type)}>{item.icon} {photo.reactions.filter(r=>r.reaction_type===item.type).length}</Button>)}</div><div className="mt-auto grid gap-2"><Button variant="secondary" onClick={()=>{const link=document.createElement("a");link.href=photo.url;link.download="ky-niem.webp";link.click();}}><Download/>Tải ảnh</Button><Button variant="danger" onClick={()=>void remove(photo)}><Trash2/>Xóa ảnh</Button></div></aside></div>}</div>;
 }

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 
-const schema = z.object({ fullName: z.string().trim().min(1).max(80), username: z.string().regex(/^@[a-zA-Z0-9._]{3,}$/), avatarUrl: z.string().url().optional(), bankCode: z.string().trim().max(20).optional(), bankAccountNumber: z.string().trim().max(30).optional(), bankAccountName: z.string().trim().max(100).optional() });
+const schema = z.object({ fullName: z.string().trim().min(1).max(80), username: z.string().regex(/^@[a-zA-Z0-9._]{3,}$/), avatarUrl: z.string().url().optional(), bankQrUrl: z.string().url().optional(), bankCode: z.string().trim().max(20).optional(), bankAccountNumber: z.string().trim().max(30).optional(), bankAccountName: z.string().trim().max(100).optional() });
 
 export async function PATCH(request: Request) {
   try {
@@ -12,6 +12,7 @@ export async function PATCH(request: Request) {
     if (!auth.user) return NextResponse.json({ message: "Bạn cần đăng nhập." }, { status: 401 });
     const values: Record<string, string> = { full_name: body.fullName, username: body.username.toLowerCase(), updated_at: new Date().toISOString() };
     if (body.avatarUrl) values.avatar_url = body.avatarUrl;
+    if (body.bankQrUrl) values.bank_qr_url = body.bankQrUrl;
     const { error } = await supabase.from("profiles").update(values).eq("id", auth.user.id);
     if (error) return NextResponse.json({ message: error.code === "23505" ? "Username này đã có người sử dụng." : error.message }, { status: 400 });
     const bankValues = [body.bankCode, body.bankAccountNumber, body.bankAccountName];

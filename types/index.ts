@@ -17,6 +17,7 @@ export type Profile = {
   bankCode?: string;
   bankAccountNumber?: string;
   bankAccountName?: string;
+  bankQrUrl?: string;
   participantResponse?: "pending" | "accepted" | "declined";
 };
 
@@ -82,6 +83,8 @@ export type Debt = {
   bankCode?: string;
   bankAccountNumber?: string;
   bankAccountName?: string;
+  bankQrUrl?: string;
+  paymentMethod?: "vietqr" | "cash";
 };
 
 export type FriendDetail = {
@@ -105,6 +108,8 @@ export type BillItem = {
   unitPrice: number;
   total: number;
   assigneeIds: string[];
+  allocationType?: "solo" | "all" | "custom" | "portion";
+  portions?: Record<string, number>;
 };
 
 export type ScannedBill = {
@@ -117,3 +122,12 @@ export type ScannedBill = {
   total: number;
   confidence: number;
 };
+
+export type ScannedBankQr = {
+  bankCode?: string;
+  bankName?: string;
+  bankAccountNumber?: string;
+  bankAccountName?: string;
+  confidence: number;
+};
+

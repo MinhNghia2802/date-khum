@@ -36,6 +36,7 @@
 
 ### Chức năng Settings
 - Đặt/đổi avatar
+- Đặt/đổi ảnh mã QR nhận tiền cá nhân & **Tự động quét bóc tách thông tin bằng Gemini OCR** (nhận diện Mã ngân hàng VietQR, Số tài khoản, Tên chủ tài khoản và auto-fill vào form)
 - Đổi username
 - Đổi mật khẩu
 - Đăng xuất
@@ -90,69 +91,96 @@ Các số liệu phải được tính ở server/database, không tải toàn b
 
 ### Công nợ và thanh toán giữa hai người bạn
 
-#### Cách hình thành công nợ
+#### Cách hình thành công nợ & Quản lý Hóa đơn (Multi-Receipts)
 
-* Mỗi hóa đơn phải có `payer_id` xác định người thực tế đã thanh toán; `uploader_id` chỉ là người tải ảnh và không mặc định là chủ nợ.
-* Sau khi hóa đơn được chốt, hệ thống lấy số tiền cuối cùng của từng người từ bảng chia bill sau khi phân bổ món, thuế, phí và khuyến mãi.
-* Với mỗi người có phần phải trả khác `payer_id`, tạo một công nợ: `creditor_id = payer_id`, `debtor_id = người phải trả`, `amount = phần tiền cuối cùng`.
-* Không tạo công nợ cho chính người trả hóa đơn. Số tiền dùng số nguyên VND và phải lớn hơn `0`.
-* Mỗi bộ `(receipt_id, creditor_id, debtor_id)` là duy nhất để thao tác lưu/chạy lại không tạo công nợ trùng.
-* Các khoản hai chiều không tự động bù trừ để giữ lịch sử hóa đơn minh bạch. Có thể bổ sung tính năng bù trừ sau bằng một nghiệp vụ riêng.
+* **Hỗ trợ nhiều hóa đơn trong 1 cuộc hẹn**: Một cuộc hẹn có thể có nhiều hóa đơn do các thành viên khác nhau chi trả (ví dụ: A trả tiền ăn, B trả tiền cafe). Mỗi hóa đơn có `payer_id` (người trả tiền thực tế), danh sách món và bảng phân bổ riêng.
+* **Quy tắc 1 người trả đại diện (`payer_id`)**: Mỗi hóa đơn gắn với 1 `payer_id` duy nhất. Nếu có trường hợp 2 người cùng đóng tiền trước cho 1 bữa ăn (co-payers), người dùng tách thành 2 hóa đơn con tương ứng số tiền mỗi người đã thanh toán.
+* **Quyền tạo bill**: Mọi thành viên tham gia cuộc hẹn (`response = accepted`) đều có quyền tạo hóa đơn và chọn mình làm `payer_id`.
+* **Sinh công nợ**: Sau khi hóa đơn được chốt (`finalized`), hệ thống tính số tiền cuối cùng của từng người:
+  * Với mỗi người có phần tiền phải trả $> 0$ và khác `payer_id`, tạo một bản ghi công nợ: `creditor_id = payer_id`, `debtor_id = người phải trả`, `amount = phần tiền cuối cùng (số nguyên VND)`.
+  * Không tạo công nợ cho chính người trả bill (`payer_id`).
+  * Thành viên có số tiền tính ra $= 0 \text{ VND}$ không sinh bản ghi công nợ.
+* **Tính duy nhất**: Mỗi bộ `(receipt_id, creditor_id, debtor_id)` là duy nhất, ngăn việc sinh nợ trùng lặp.
 
-#### Danh sách hóa đơn trên màn chi tiết bạn bè
+#### Danh sách hóa đơn & Cơ chế Bù trừ Công nợ (Bilateral Debt Netting)
 
-* Chỉ hiển thị hóa đơn tạo ra công nợ trực tiếp giữa hai người đang xem.
-* Mỗi item hiển thị cuộc hẹn, tên cửa hàng, ngày hóa đơn, tổng hóa đơn, số tiền giữa hai người, vai trò `Bạn cần trả` hoặc `Bạn cần nhận`, và trạng thái thanh toán.
-* Có bộ lọc: tất cả, cần trả, cần nhận, chờ xác nhận và đã thanh toán.
-* Hiển thị tổng tiền đang cần trả và tổng tiền đang cần nhận ở đầu tab; chỉ cộng các khoản chưa `confirmed`.
-* Phân trang cursor, mặc định 10 bản ghi.
+* **Minh bạch theo từng hóa đơn**: Danh sách công nợ hiển thị chi tiết theo từng hóa đơn (tên quán, ngày, tổng tiền, vai trò `Bạn cần trả` hoặc `Bạn cần nhận`, và trạng thái thanh toán).
+* **Số dư ròng (Net Balance) & Tất toán bù trừ**:
+  * Ở đầu màn hình Chi tiết bạn bè (`/friends/[profileId]`) và Quản lý nợ (`/debts`), hệ thống hiển thị tổng tiền đang nợ, tổng tiền cần nhận và **Số dư ròng (Net Balance)** giữa 2 người (ví dụ: *"A nợ B 100k, B nợ A 60k ➔ A nợ ròng B 40k"*).
+  * Cung cấp nút **"Tất toán bù trừ"**: Cho phép tạo 1 mã VietQR động gộp đúng số dư ròng để thanh toán cấn trừ tất cả các khoản nợ hai chiều còn tồn đọng giữa 2 người.
+* **Bộ lọc & Phân trang**: Lọc theo tất cả, cần trả, cần nhận, chờ xác nhận (`submitted`), đã thanh toán (`confirmed`). Phân trang theo cursor (mặc định 10 bản ghi).
 
-#### Vòng đời thanh toán
+#### Vòng đời thanh toán (Debt Lifecycle)
 
 ```mermaid
 stateDiagram-v2
     [*] --> Unpaid : Chốt hóa đơn
-    Unpaid --> Submitted : Người nợ báo đã chuyển khoản
-    Submitted --> Confirmed : Chủ nợ xác nhận đã nhận tiền
-    Submitted --> Rejected : Chủ nợ từ chối xác nhận
-    Rejected --> Submitted : Người nợ gửi lại thông tin thanh toán
+    Unpaid --> Submitted : Người nợ báo đã trả (VietQR / Tiền mặt)
+    Submitted --> Confirmed : Chủ nợ xác nhận đã nhận đủ tiền
+    Submitted --> Rejected : Chủ nợ từ chối (bắt buộc kèm lý do)
+    Rejected --> Submitted : Người nợ gửi lại xác nhận
     Confirmed --> [*]
 ```
 
 | State | Ý nghĩa và quyền thao tác |
 |---|---|
-| `unpaid` | Chưa báo thanh toán. Người nợ được xem QR và gửi xác nhận đã chuyển khoản. |
-| `submitted` | Người nợ đã báo thanh toán; chỉ chủ nợ được xác nhận hoặc từ chối. |
-| `rejected` | Chủ nợ từ chối, bắt buộc nhập lý do 1–300 ký tự; người nợ có thể gửi lại. |
-| `confirmed` | Chủ nợ đã xác nhận nhận đủ tiền; trạng thái kết thúc, không sửa trực tiếp. |
+| `unpaid` | Chưa báo thanh toán. Người nợ xem ảnh QR / mã VietQR, copy thông tin hoặc chọn trả tiền mặt rồi bấm gửi báo thanh toán. |
+| `submitted` | Người nợ đã báo thanh toán; chỉ chủ nợ (`creditor_id`) mới có quyền bấm **"Đã nhận tiền"** (`confirmed`) hoặc **"Chưa nhận được tiền"** (`rejected`). |
+| `rejected` | Chủ nợ từ chối nhận tiền, bắt buộc nhập lý do 1–300 ký tự; người nợ nhận thông báo, kiểm tra lại và có thể submit lại. |
+| `confirmed` | Chủ nợ đã xác nhận nhận đủ tiền; trạng thái kết thúc, chuyển vào lịch sử đã thanh toán, không thể sửa trực tiếp. |
 
-Phiên bản đầu chỉ hỗ trợ thanh toán **toàn bộ một khoản nợ**, chưa hỗ trợ trả một phần. Mọi thay đổi trạng thái phải lưu actor, thời gian và lịch sử audit; không ghi đè làm mất sự kiện cũ.
+* **Thanh toán 100%**: Giai đoạn đầu chỉ hỗ trợ thanh toán toàn bộ 100% khoản nợ trong 1 lần, không chia nhỏ trả góp.
 
-#### QR thanh toán
+#### Bộ công cụ thanh toán & QR chuyển khoản
 
-* Người dùng có thể cấu hình tài khoản nhận tiền gồm ngân hàng, số tài khoản và tên chủ tài khoản trong Settings.
-* Chỉ người đang nợ mới được lấy QR của chủ nợ cho đúng khoản nợ.
-* QR chứa đúng số tiền, thông tin ngân hàng và nội dung chuyển khoản duy nhất, ví dụ `DK <short_payment_id>` để đối soát.
-* Không nhúng API key hoặc dữ liệu ngân hàng nhạy cảm vào client ngoài các trường cần thiết để hiển thị QR.
-* Nếu chủ nợ chưa cấu hình tài khoản nhận tiền, hiển thị hướng dẫn liên hệ/chuyển khoản thủ công; không cho tạo QR giả hoặc thiếu dữ liệu.
+* **Cấu hình QR cá nhân trong Settings**: Người dùng tải lên ảnh mã QR nhận tiền cá nhân của mình trong Settings tài khoản.
+* **Sinh mã thanh toán động**:
+  * Khi người nợ mở thanh toán, hệ thống hiển thị ảnh QR nhận tiền của chủ nợ và mã VietQR.
+  * Tự động nhúng sẵn **Số tiền nợ chính xác** và **Nội dung chuyển khoản tự sinh** theo cú pháp chuẩn: `DK <Short_Debt_ID> <Username_Người_Nợ>` (ví dụ: `DK D789 nguyen_a` - ngắn gọn, không dấu, chống cắt chữ ngân hàng).
+* **Bộ công cụ Copy 1-chạm thông minh**:
+  * Nút `Sao chép Số tài khoản`
+  * Nút `Sao chép Số tiền chính xác`
+  * Nút `Sao chép Nội dung chuyển khoản`
+  * Nút `Tải ảnh mã QR về máy`
+* **Fallback khi Chủ nợ chưa cài đặt QR**:
+  * Vẫn cho phép chốt bill và ghi nhận công nợ bình thường.
+  * Màn thanh toán của người nợ hiển thị thông báo *"Chủ nợ chưa thiết lập QR nhận tiền"* kèm nút gửi thông báo in-app nhắc chủ nợ cập nhật QR.
+  * Người nợ có thể chọn phương thức *"Thanh toán bằng tiền mặt"*.
+  * Khi chủ nợ vừa tải QR lên Settings, màn thanh toán tự động cập nhật hiển thị QR ngay lập tức mà không cần chỉnh sửa bill.
 
-#### Báo đã thanh toán và xác nhận
+#### Báo đã thanh toán & Xác nhận giao dịch
 
-* Người nợ bấm `Tôi đã thanh toán`, xác nhận số tiền và có thể nhập mã giao dịch/ghi chú hoặc tải ảnh biên lai; request phải có idempotency key.
-* Hệ thống chuyển `unpaid/rejected → submitted`, lưu `submitted_at`, `submitted_by` và gửi thông báo realtime/in-app cho chủ nợ.
-* Chủ nợ bấm `Đã nhận tiền` để chuyển `submitted → confirmed`, lưu `confirmed_at`, `confirmed_by` và thông báo cho người nợ.
-* Chủ nợ có thể `Chưa nhận được tiền`; bắt buộc lý do 1–300 ký tự, chuyển sang `rejected` và thông báo cho người nợ.
-* Người nợ không được tự chuyển khoản nợ sang `confirmed`; chủ nợ không được tạo submission thay người nợ.
-* API phải dùng optimistic concurrency hoặc kiểm tra state hiện tại để ngăn hai request đồng thời xác nhận/từ chối cùng một khoản.
-* Sau khi hủy kết bạn hoặc giữa các thành viên chưa là bạn bè trong cuộc hẹn nhóm, lịch sử và nghĩa vụ tài chính chưa hoàn tất vẫn không bị xóa; người dùng truy cập và đối soát thanh toán qua **Trang/Modal Quản Lý Công Nợ Tập Trung** (`/expenses` hoặc `/debts`) hoặc trực tiếp tại **Màn Chi Tiết Cuộc Hẹn** (`/dates/[id]`).
+* **Báo thanh toán**: Người nợ bấm `Tôi đã thanh toán`, chọn phương thức (`Chuyển khoản VietQR` hoặc `Tiền mặt trực tiếp`), có thể nhập ghi chú giao dịch (không bắt buộc ảnh biên lai).
+* **An toàn dữ liệu & Chống Race Condition**:
+  * Request thanh toán và duyệt tiền phải có `idempotency_key` chống bấm đúp gửi 2 lần.
+  * Sử dụng khóa dòng (Row-level Locking) hoặc Optimistic Concurrency trong Database để chống xung đột khi 2 bên thao tác cùng lúc.
+* **Xác nhận & Từ chối**:
+  * Chủ nợ bấm `Đã nhận tiền` ➔ Chuyển `submitted → confirmed`, lưu `confirmed_at`, `confirmed_by`, gửi thông báo in-app cho người nợ.
+  * Chủ nợ bấm `Chưa nhận được tiền` ➔ Bắt buộc nhập lý do 1–300 ký tự (ví dụ: *"Chưa thấy tiền vào Techcombank"*, *"Chuyển thiếu 20k nè"*), chuyển sang `rejected`, gửi thông báo in-app kèm lý do cho người nợ.
+* **Tính năng Nhắc nhẹ (Nudge)**:
+  * Chủ nợ có nút *"Nhắc thanh toán"* nếu người nợ chưa trả sau 24h.
+  * Người nợ có nút *"Nhắc duyệt tiền"* nếu chủ nợ chưa xác nhận submission sau 24h.
+  * Giới hạn chống spam: Tối đa **1 lần / 24h** cho mỗi khoản nợ.
 
-#### Thông báo bắt buộc
+#### Khóa Hóa Đơn & Sửa/Hủy Bill Đã Chốt
 
-* Tạo công nợ mới sau khi chốt hóa đơn.
-* Người nợ báo đã thanh toán.
-* Chủ nợ xác nhận đã nhận tiền.
-* Chủ nợ từ chối xác nhận, kèm lý do.
-* Thông báo liên kết trực tiếp tới màn chi tiết bạn bè và đúng khoản thanh toán, đồng thời chống gửi trùng khi request được retry.
+* **Sửa / Hủy Bill**: Cho phép Người tạo bill hoặc Host HỦY / SỬA bill **NẾU CHƯA CÓ AI trong bill đó chuyển sang trạng thái `confirmed`**.
+  * Nếu sửa bill: Hệ thống xóa các khoản nợ cũ chưa thanh toán và tính toán lại bảng công nợ mới.
+  * Nếu đã có ít nhất 1 người đã thanh toán (`confirmed`): Khóa cứng bill (**Read-only / Immutable**), tuyệt đối không cho phép sửa/hủy trực tiếp để bảo vệ tính toàn vẹn số tiền đã trả.
+
+#### Bảo lưu nghĩa vụ tài chính & Lịch sử kiểm toán (Audit Trail)
+
+* **Bảo lưu khi Hủy kết bạn (Unfriend)**: Việc hủy kết bạn hoặc xóa quan hệ không làm xóa các nghĩa vụ tài chính chưa hoàn tất; hai bên tiếp tục truy cập và đối soát thanh toán qua **Trang Quản Lý Công Nợ Tập Trung (`/debts`)** hoặc tại **Màn Chi Tiết Cuộc Hẹn (`/dates/[id]`)**.
+* **Audit Trail**: Toàn bộ thao tác tài chính (tạo bill, sửa bill, submit thanh toán, confirm, reject kèm lý do) được ghi vết chi tiết vào bảng `debt_audit_logs` (lưu actor, timestamp, action, old_state, new_state, metadata).
+
+#### Thông báo tài chính bắt buộc
+
+* Thông báo tạo công nợ mới sau khi chốt hóa đơn.
+* Thông báo người nợ đã báo thanh toán (chuyển khoản / tiền mặt).
+* Thông báo chủ nợ đã xác nhận nhận đủ tiền.
+* Thông báo chủ nợ từ chối xác nhận (kèm lý do chi tiết).
+* Thông báo nhắc thanh toán / nhắc duyệt tiền (Nudge).
+* Thông báo nhắc chủ nợ cập nhật mã QR trong Settings.
 
 ---
 
@@ -321,16 +349,40 @@ Nguồn chân lý vẫn là các cuộc hẹn `Completed` và danh sách partici
 
 ## VIII. CÁC TÍNH NĂNG NÂNG CAO TRONG CUỘC HẸN
 
-### 1. 🧾 Chia Bill / Chi Phí Nâng Cao với AI Gemini (OCR)
-- **Tự động OCR hóa đơn bằng Gemini API**: Tải ảnh hóa đơn lên -> AI tự động quét và bóc tách dữ liệu:
-  - Danh sách món/dịch vụ và giá tiền tương ứng
-  - Tổng tiền hóa đơn
-  - Các khoản giảm giá, voucher, thuế/phí dịch vụ
-- **Gán Bill linh hoạt & Phân bổ làm tròn VND**:
-  - Gán từng món cho người tham gia cụ thể (hoặc chia đều món đó cho nhóm)
-  - Tự động tính toán số tiền cuối cùng mỗi người cần trả (đã áp dụng trừ khuyến mãi theo tỷ lệ/số tiền)
-  - **Thuật toán xử lý phần dư làm tròn (Rounding Remainder)**: Làm tròn số tiền từng người về số nguyên VND (`Math.floor`). Chênh lệch phần dư 1–2 VND so với tổng bill gốc được dồn vào phần tiền của Người trả hóa đơn (`payer_id`) để đảm bảo `sum(người_dùng) == total_receipt_amount`. Không tạo công nợ cho các thành viên có tổng tiền phải trả `= 0 VND`.
-  - Bảng tổng hợp chi trả rõ ràng cho từng thành viên trong cuộc hẹn.
+### 1. 🧾 Chia Bill / Chi Phí Nâng Cao với AI Gemini (OCR) & Thuật Toán Phân Bổ
+
+#### a. Cơ chế nhập liệu hóa đơn (Hybrid)
+- **Tự động OCR hóa đơn bằng Gemini API**: Tải ảnh hóa đơn lên ➔ AI tự động quét và bóc tách dữ liệu:
+  - Tên quán/địa điểm
+  - Danh sách món/dịch vụ (tên món, số lượng, đơn giá, thành tiền)
+  - Tổng tiền hóa đơn gốc
+  - Các khoản giảm giá, voucher khuyến mãi, thuế VAT và phí dịch vụ.
+- **Tự do chỉnh sửa & Tạo thủ công 100%**:
+  - Người dùng có thể chỉnh sửa/thêm/xóa bất kỳ dòng món ăn, giá tiền hoặc phí/voucher nào nếu AI nhận diện chưa chuẩn.
+  - Cho phép tạo hóa đơn thủ công từ đầu mà không cần tải ảnh (phục vụ ăn uống quán vỉa hè, chi tiêu không có bill giấy).
+
+#### b. 4 Hình thức phân bổ món ăn (Item Allocation)
+Hệ thống hỗ trợ 4 cơ chế gán món linh hoạt cho từng dòng trong hóa đơn:
+1. **Món cá nhân (Solo)**: Gán 100% tiền món cho 1 người thụ hưởng cụ thể.
+2. **Món chung toàn nhóm (All)**: Chia đều tiền món cho tất cả thành viên tham gia cuộc hẹn (`date_participants`).
+3. **Món nhóm nhỏ (Custom Subgroup)**: Tích chọn danh sách một nhóm thành viên cụ thể cùng chia món (ví dụ: 3/5 người uống bia, 2 người không uống sẽ không bị tính tiền bia).
+4. **Món theo số lượng / tỷ lệ (Portion-based)**: Phân bổ theo số phần (ví dụ: A ăn 2 phần, B ăn 1 phần).
+
+#### c. Phân bổ Khuyến mãi (Voucher) và Thuế / Phí dịch vụ (Equal Split)
+- **Cơ chế chia đều**: Tổng số tiền giảm giá/voucher và tổng số tiền Thuế VAT / Phí dịch vụ được **chia đều cho tất cả thành viên tham gia chia bill** trong hóa đơn đó:
+  $$\text{Discount}_{\text{mỗi người}} = \frac{\text{Tổng Voucher}}{\text{Số người tham gia chia bill}}$$
+  $$\text{Fee/Tax}_{\text{mỗi người}} = \frac{\text{Tổng Thuế + Phí}}{\text{Số người tham gia chia bill}}$$
+  $$\text{Tiền tạm tính}_i = \text{Tiền món}_i - \text{Discount}_{\text{mỗi người}} + \text{Fee/Tax}_{\text{mỗi người}}$$
+
+#### d. Thuật toán làm tròn tiền VND & Bảo toàn Tổng tiền 100% (Zero-Sum Invariant)
+- **Làm tròn xuống số nguyên VND (`Math.floor`)**:
+  - Tiền phải trả của từng người nợ được làm tròn về số nguyên VND:
+    $$\text{FinalAmount}_i = \lfloor \text{Tiền tạm tính}_i \rfloor$$
+  - Phần dư lẻ 1–2 VND phát sinh do phép chia được **dồn toàn bộ vào phần tiền của Người trả hóa đơn (`payer_id`)**:
+    $$\text{FinalAmount}_{\text{payer}} = \text{TotalReceiptAmount} - \sum_{i \neq \text{payer}} \text{FinalAmount}_i$$
+  - **Bất biến tài chính bắt buộc**: $\sum_{i=1}^{n} \text{FinalAmount}_i \equiv \text{TotalReceiptAmount}$ chính xác 100%, không bao giờ lệch 1 đồng.
+- **Thành viên có tiền phải trả $= 0 \text{ VND}$**: Không tạo bản ghi công nợ trong hệ thống.
+- **Bảng tổng hợp chi trả**: Hiển thị chi tiết từng người đã ăn món gì, được giảm bao nhiêu, chịu thuế bao nhiêu và số tiền cuối cùng cần thanh toán.
 
 ### 2. 🗳️ Bình Chọn (Voting)
 - Bình chọn địa điểm / thời gian / hoạt động giữa các thành viên trong cuộc hẹn trước khi chốt.
@@ -338,8 +390,52 @@ Nguồn chân lý vẫn là các cuộc hẹn `Completed` và danh sách partici
 ### 3. 🗺️ Tích hợp Google Maps
 - Tìm kiếm, hiển thị địa điểm hẹn trực quan và lấy chỉ đường.
 
-### 4. 📸 Album Ảnh Kỷ Niệm
-- Cho phép người tham gia tải ảnh lên album chung của cuộc hẹn sau khi hoàn thành.
+### 4. 📸 Album Ảnh Kỷ Niệm (Date Memories)
+
+#### a. Điều kiện & Quyền hạn
+- **Thời điểm mở album**: Chỉ kích hoạt và cho phép tải ảnh khi cuộc hẹn chuyển sang trạng thái **`Completed` (Hoàn thành)**.
+- **Quyền upload**: Chỉ những người tham gia có trạng thái xác nhận **`response = accepted`** (bao gồm cả Người tạo cuộc hẹn - Host).
+- **Quyền xóa ảnh**:
+  - **Chính chủ upload**: Được quyền xóa ảnh do chính mình tải lên.
+  - **Host (Người tạo cuộc hẹn)**: Có quyền quản trị, được phép xóa bất kỳ ảnh nào trong album cuộc hẹn đó.
+  - Các thành viên khác không được xóa ảnh của người khác.
+
+#### b. Giới hạn kỹ thuật & Quy cách File
+- **Số lượng ảnh tối đa**: Tối đa **10 ảnh / mỗi cuộc hẹn** (tính chung cho cả album).
+- **Batch upload**: Cho phép chọn và tải lên tối đa **10 ảnh / lần**.
+- **Dung lượng tối đa**: Tối đa **5MB / file ảnh**.
+- **Định dạng file**: Hỗ trợ `JPG`, `PNG`, `WEBP`, `HEIC` (hệ thống tự động nén và chuyển đổi tối ưu sang `WEBP` client-side trước khi tải lên Supabase Storage).
+
+#### c. Tương tác & Chú thích (Caption & Reaction)
+- **Chú thích (Caption)**: Tùy chọn, tối đa **50 ký tự** cho mỗi ảnh.
+- **Thả cảm xúc (Reactions)**: Hỗ trợ đa cảm xúc trên từng bức ảnh (Thả tim ❤️, Haha 😂, Thích 👍, v.v.). Thành viên có thể bấm để thả, đổi hoặc gỡ reaction của mình.
+- **Tải ảnh (Download)**: Cho phép tải từng ảnh đơn lẻ về máy.
+- **Ảnh bìa cuộc hẹn**: Giữ nguyên avatar mặc định theo chủ đề/màu sắc của cuộc hẹn, không dùng ảnh album làm ảnh bìa.
+
+#### d. Giao diện hiển thị (UI/UX)
+- **Chế độ hiển thị danh sách**: Dạng lưới chuẩn (**CSS Grid responsive**), các ô ảnh vuông/tỉ lệ đồng đều, bo góc, hiệu ứng hover mượt mà.
+- **Chế độ xem chi tiết (Lightbox Modal)**: Bấm vào ảnh mở popup phóng to toàn màn hình, hỗ trợ phím mũi tên hoặc nút điều hướng để lướt qua lại giữa các ảnh.
+- **Thông tin hiển thị trong Lightbox**: Avatar & Username người đăng, thời gian đăng, caption (nếu có), danh sách reaction kèm số lượng, nút tải về và nút xóa (hiển thị khi có quyền).
+
+#### e. Thông báo In-app
+- Khi cuộc hẹn được Host xác nhận chuyển sang `Completed`, hệ thống tự động gửi thông báo in-app đến tất cả thành viên tham gia (`accepted`): *"Cuộc hẹn [Tên cuộc hẹn] đã hoàn thành! Hãy cùng chia sẻ những bức ảnh kỷ niệm đáng nhớ nhé 📸"*.
+
+### 5. 💳 Tự động nhận diện QR & Thông tin Ngân hàng bằng Gemini OCR trong Cài đặt (Bank QR Auto-Detection)
+
+#### a. Mục tiêu & Nghiệp vụ
+- Khi người dùng tải lên ảnh mã QR tài khoản cá nhân (ảnh chụp màn hình từ App ngân hàng, ảnh in VietQR, ảnh thẻ ngân hàng...), hệ thống sử dụng **Gemini Vision (Gemini 2.5 Flash)** để tự động quét, nhận diện và trích xuất thông tin tài khoản.
+- Tự động điền (Auto-fill) các trường dữ liệu:
+  1. **Mã ngân hàng (Bank Code)**: Tự động chuẩn hóa về mã ngân hàng ngắn chuẩn VietQR (ví dụ: `MB`, `VCB`, `TCB`, `ICB`, `BIDV`, `ACB`, `VPB`, `TPB`, `STB`, `VBA`, `MSB`, `OCB`, `SHB`, `HDB`, `VIB`, `CAKE`, `TIMO`,...).
+  2. **Số tài khoản (Account Number)**: Bóc tách chính xác chuỗi số tài khoản nhận tiền.
+  3. **Tên chủ tài khoản (Account Name)**: Tự động chuẩn hóa chữ IN HOA (không dấu hoặc có dấu theo ngân hàng).
+
+#### b. Quy trình & Trải nghiệm người dùng (UX)
+1. **Chọn ảnh**: Người dùng bấm nút *"Tải ảnh QR cá nhân"* hoặc *"Thay ảnh QR"*.
+2. **Quét thông minh**: Trong quá trình upload, hệ thống hiển thị trạng thái đang xử lý bằng AI: *"✨ Gemini đang nhận diện ngân hàng, STK & chủ tài khoản..."*.
+3. **Điền thông tin tự động**:
+   - Nếu nhận diện thành công: Tự động cập nhật 3 ô input (Mã NH, STK, Tên chủ tài khoản) và thông báo Toast: *"✨ Đã nhận diện thành công: [Mã NH] - [STK] - [Tên chủ TK]. Hãy kiểm tra lại trước khi lưu!"*.
+   - Nếu ảnh mờ / không thể bóc tách đầy đủ: Toast cảnh báo nhẹ nhàng: *"Không thể tự nhận diện đầy đủ thông tin từ ảnh, bạn có thể nhập bổ sung bằng tay."* Ảnh QR vẫn được lưu bình thường và không làm gián đoạn luồng sử dụng.
+4. **Xác nhận & Lưu**: Người dùng có toàn quyền kiểm tra, chỉnh sửa lại nếu cần trước khi nhấn nút *"Lưu tài khoản nhận tiền"*.
 
 ---
 

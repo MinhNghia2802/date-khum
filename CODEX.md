@@ -54,7 +54,7 @@
   * Supabase PostgreSQL Database.
   * Supabase Realtime (Broadcast & Postgres Changes cho Chat & Notifications).
   * Supabase Storage (Buckets: `avatars`, `receipts`, `date-photos`).
-* **AI Integration:** **Gemini API** (`@google/genai` hoặc `google-genai` với model Gemini Flash) chuyên trách bóc tách OCR hóa đơn & gợi ý chia bill.
+* **AI Integration:** **Gemini API** (`@google/genai` hoặc `google-genai` với model Gemini 2.5 Flash) chuyên trách bóc tách OCR hóa đơn chia bill và tự động nhận diện QR/thông tin tài khoản ngân hàng trong phần Cài đặt.
 
 ---
 
@@ -105,6 +105,11 @@
 * Cho phép gán từng món cho người cụ thể hoặc chia đều.
 * Tự động trừ khuyến mãi và chia đều thuế/phí theo tỷ lệ phần trăm tiền món của từng người.
 * **Thuật toán xử lý phần dư làm tròn (Rounding Remainder):** Làm tròn `Math.floor` về số nguyên VND; dồn chênh lệch phần dư 1–2 VND vào phần tiền của Người trả hóa đơn (`payer_id`). Không tạo công nợ cho người có số tiền `= 0 VND`.
+
+### 6. Nhận diện QR & Tài khoản ngân hàng bằng Gemini OCR trong Cài đặt
+* Tải ảnh QR/thẻ ngân hàng $\rightarrow$ Gửi lên `/api/ocr-bank-qr` với Gemini 2.5 Flash $\rightarrow$ Trả về JSON gồm: `bankCode` (chuẩn VietQR), `bankAccountNumber`, `bankAccountName`, `confidence`.
+* Tự động điền (Auto-fill) vào form tài khoản nhận tiền trong Cài đặt, hiển thị thông báo trạng thái nhận diện bằng Tiếng Việt.
+* Cho phép người dùng chỉnh sửa trước khi lưu; nếu ảnh mờ/lỗi thì không chặn luồng lưu ảnh và hướng dẫn nhập tay.
 
 ---
 

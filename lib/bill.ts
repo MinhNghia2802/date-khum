@@ -16,12 +16,12 @@ export function calculateBillShares(bill: ScannedBill, participantIds: string[],
     });
   });
 
-  const subtotal = Array.from(itemShares.values()).reduce((sum, value) => sum + value, 0);
   const adjustments = bill.tax + bill.serviceFee - bill.discount;
+  const adjustmentPerPerson = participantIds.length ? adjustments / participantIds.length : 0;
   const result = participantIds.map((id) => {
     const items = itemShares.get(id) ?? 0;
-    const adjustment = subtotal ? Math.floor((items / subtotal) * adjustments) : 0;
-    return { participantId: id, itemTotal: items, adjustment, total: items + adjustment };
+    const adjustment = Math.floor(adjustmentPerPerson);
+    return { participantId: id, itemTotal: items, adjustment, total: Math.max(0, Math.floor(items + adjustmentPerPerson)) };
   });
 
   const expected = bill.total;

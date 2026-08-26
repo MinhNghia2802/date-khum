@@ -23,15 +23,23 @@ function mapProfile(row: Record<string, unknown>): Profile {
     username: String(row.username ?? "@banmoi"),
     phone: row.phone ? toVietnamLocalPhone(String(row.phone)) : undefined,
     avatarUrl: row.avatar_url ? String(row.avatar_url) : undefined,
+    bankQrUrl: row.bank_qr_url ? String(row.bank_qr_url) : undefined,
   };
 }
 
 export async function getCurrentProfile(): Promise<Profile> {
   if (!isSupabaseConfigured) return currentUser;
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) return currentUser;
-  const [{ data }, { data: bank }] = await Promise.all([supabase.from("profiles").select("id, full_name, username, phone, avatar_url").eq("id", auth.user.id).maybeSingle(), supabase.from("bank_accounts").select("bank_code,account_number,account_name").eq("profile_id", auth.user.id).maybeSingle()]);
+  const { data: auth, error: authError } = await supabase.auth.getUser();
+  if (authError) console.error("[getCurrentProfile] auth error:", authError.message);
+  if (!auth.user) {
+    console.warn("[getCurrentProfile] Không có auth user trong cookie server; dùng tài khoản minh họa.");
+    return currentUser;
+  }
+  const [{ data, error: profileError }, { data: bank, error: bankError }] = await Promise.all([supabase.from("profiles").select("id, full_name, username, phone, avatar_url, bank_qr_url").eq("id", auth.user.id).maybeSingle(), supabase.from("bank_accounts").select("bank_code,account_number,account_name").eq("profile_id", auth.user.id).maybeSingle()]);
+  if (profileError) console.error("[getCurrentProfile] profile query error:", profileError.message, profileError.code);
+  if (bankError) console.warn("[getCurrentProfile] bank query error:", bankError.message, bankError.code);
+  if (!data) console.warn("[getCurrentProfile] Không tìm thấy profile cho auth id:", auth.user.id);
   return data ? { ...mapProfile(data), bankCode: bank?.bank_code, bankAccountNumber: bank?.account_number, bankAccountName: bank?.account_name } : currentUser;
 }
 

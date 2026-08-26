@@ -1,8 +1,6 @@
 -- Đồng bộ các thay đổi nghiệp vụ mới nhất trong REQUIREMENTS.md.
 
--- Hệ thống bạn bè không còn giới hạn số lượng.
-drop trigger if exists friendships_limit on public.friendships;
-drop function if exists public.enforce_friend_limit();
+-- Giữ nguyên trigger giới hạn tối đa 10 bạn bè theo REQUIREMENTS.md.
 
 -- Người trả hóa đơn độc lập với người tải ảnh lên.
 alter table public.receipts add column if not exists payer_id uuid references public.profiles(id);
