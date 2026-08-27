@@ -210,6 +210,7 @@ stateDiagram-v2
     [*] --> Pending : Tạo cuộc hẹn
     Pending --> Upcoming : Đủ người xác nhận tham gia và chưa đến giờ bắt đầu
     Pending --> Cancelled : Không còn đủ người tham gia / hủy có lý do
+    Upcoming --> Completed : Người tạo xác nhận hoàn thành sớm
     Upcoming --> AwaitingReview : Vượt qua thời điểm bắt đầu
     Pending --> AwaitingReview : Vượt qua thời điểm bắt đầu
     AwaitingReview --> Completed : Người tạo xác nhận hoàn thành
@@ -221,9 +222,9 @@ stateDiagram-v2
 | Trạng thái | Mô tả |
 |------------|--------|
 | **Pending — Chờ xác nhận** | Trạng thái ngay sau khi khởi tạo; chờ phản hồi của người được mời hoặc chờ đủ điều kiện tối thiểu để diễn ra. |
-| **Upcoming — Sắp diễn ra** | Chỉ được gán khi thời điểm hiện tại chưa đến `starts_at` và có ít nhất 02 người xác nhận tham gia; với cuộc hẹn từ 3 người trở lên, 02 người xác nhận là mức tối thiểu, không bắt buộc 100% đồng ý. Người từ chối không làm hủy nếu vẫn còn ít nhất 02 người xác nhận. |
+| **Upcoming — Sắp diễn ra** | Chỉ được gán khi thời điểm hiện tại chưa đến `starts_at` và có ít nhất 02 người xác nhận tham gia; với cuộc hẹn từ 3 người trở lên, 02 người xác nhận là mức tối thiểu, không bắt buộc 100% đồng ý. Người từ chối không làm hủy nếu vẫn còn ít nhất 02 người xác nhận. Tại trạng thái này, người tạo có quyền xác nhận hoàn thành sớm cuộc hẹn (`Completed`) trước thời hạn hoặc hủy cuộc hẹn (`Cancelled`). |
 | **AwaitingReview — Chờ đánh giá** | Tự động gán khi thời điểm hiện tại đã vượt qua `starts_at` **VÀ có ít nhất 02 người xác nhận tham gia (`accepted`)**. |
-| **Completed — Hoàn thành** | Người tạo xác nhận cuộc hẹn đã hoàn thành; chỉ chuyển từ `AwaitingReview`. |
+| **Completed — Hoàn thành** | Người tạo xác nhận cuộc hẹn đã hoàn thành; cho phép chuyển từ `Upcoming` (xác nhận hoàn thành sớm trước thời hạn khi cuộc hẹn diễn ra sớm hơn dự kiến) hoặc chuyển từ `AwaitingReview` (xác nhận hoàn thành sau khi đến/vượt qua giờ hẹn). |
 | **Cancelled — Đã hủy** | Hủy do không đủ người tham gia hoặc người tạo xác nhận không hoàn thành. Hủy thủ công do người dùng bấm bắt buộc nhập lý do 1–300 ký tự; Hủy tự động bởi hệ thống được gán string lý do mặc định chuẩn của hệ thống. |
 
 ### Quy tắc quyết định trạng thái
@@ -232,6 +233,7 @@ stateDiagram-v2
 * Nếu chỉ có 01 người được mời và người đó từ chối, hoặc tất cả người được mời từ chối, trạng thái chuyển `Cancelled`.
 * Nếu qua thời điểm `starts_at` mà số người xác nhận `accepted < 2` (ví dụ chỉ có người tạo), hệ thống tự động chuyển sang `Cancelled` với lý do hệ thống: `"Hệ thống tự động hủy do không đủ số lượng người xác nhận tham gia trước giờ hẹn"`.
 * Nếu còn ít nhất 02 người xác nhận tham gia và chưa đến `starts_at`, trạng thái chuyển `Upcoming`, kể cả khi có người từ chối. Với 3 người trở lên, không yêu cầu tất cả phải đồng ý.
+* Người tạo cuộc hẹn có quyền xác nhận hoàn thành (`Completed`) ngay từ trạng thái `Upcoming` (hoàn thành sớm trước thời điểm `starts_at` nếu cuộc hẹn diễn ra sớm hơn dự kiến) hoặc từ trạng thái `AwaitingReview` (sau khi vượt qua `starts_at`).
 * Khi nhiều điều kiện cùng xuất hiện, ưu tiên theo thứ tự: `Cancelled` do không còn người hợp lệ / thiếu số lượng khi quá giờ → `AwaitingReview` do quá giờ và đủ $\ge 2$ người → `Upcoming` đủ tối thiểu 02 người → giữ `Pending`.
 * Lý do hủy phải được lưu cùng bản ghi thay đổi trạng thái. Phân biệt rõ lý do gõ từ UI (1–300 ký tự) khi hủy thủ công và lý do hệ thống gán tự động khi auto-cancel.
 
@@ -321,16 +323,61 @@ Nguồn chân lý vẫn là các cuộc hẹn `Completed` và danh sách partici
 
 ## VIII. CÁC TÍNH NĂNG NÂNG CAO TRONG CUỘC HẸN
 
-### 1. 🧾 Chia Bill / Chi Phí Nâng Cao với AI Gemini (OCR)
-- **Tự động OCR hóa đơn bằng Gemini API**: Tải ảnh hóa đơn lên -> AI tự động quét và bóc tách dữ liệu:
-  - Danh sách món/dịch vụ và giá tiền tương ứng
-  - Tổng tiền hóa đơn
-  - Các khoản giảm giá, voucher, thuế/phí dịch vụ
-- **Gán Bill linh hoạt & Phân bổ làm tròn VND**:
-  - Gán từng món cho người tham gia cụ thể (hoặc chia đều món đó cho nhóm)
-  - Tự động tính toán số tiền cuối cùng mỗi người cần trả (đã áp dụng trừ khuyến mãi theo tỷ lệ/số tiền)
-  - **Thuật toán xử lý phần dư làm tròn (Rounding Remainder)**: Làm tròn số tiền từng người về số nguyên VND (`Math.floor`). Chênh lệch phần dư 1–2 VND so với tổng bill gốc được dồn vào phần tiền của Người trả hóa đơn (`payer_id`) để đảm bảo `sum(người_dùng) == total_receipt_amount`. Không tạo công nợ cho các thành viên có tổng tiền phải trả `= 0 VND`.
-  - Bảng tổng hợp chi trả rõ ràng cho từng thành viên trong cuộc hẹn.
+### 1. 🧾 Chia Bill / Chi Phí Nâng Cao với AI Gemini (OCR) & Nhập Thủ Công
+
+* **Quy tắc tách món độc lập (Không gộp theo số lượng)**:
+  * Áp dụng bắt buộc cho cả **Quét hóa đơn bằng OCR AI (Gemini)** và **Nhập thủ công**.
+  * Không gộp chung các món giống nhau theo số lượng $Q > 1$. Mọi hạng mục có số lượng $Q$ đều phải được phân rã/tách thành $Q$ dòng đơn lẻ độc lập (mỗi dòng số lượng = 1 và thành tiền = đơn giá).
+  * *Ví dụ:* Hóa đơn có 2 Nước lọc A (45.000đ/chai), 1 Cafe B (55.000đ/cốc), 1 Nước ép C (60.000đ/ly). Khi OCR hoặc nhập thủ công, hệ thống phải tách thành **4 dòng riêng biệt**:
+    1. Nước lọc A (45.000đ)
+    2. Nước lọc A (45.000đ)
+    3. Cafe B (55.000đ)
+    4. Nước ép C (60.000đ)
+  * Đối với AI Gemini: Structured prompt yêu cầu mô hình AI tự động làm phẳng (flatten/unbundle) các món có số lượng $> 1$ thành từng phần tử item độc lập.
+  * Đối với Nhập thủ công: Hệ thống hỗ trợ người dùng nhập nhanh hoặc tự động sinh các dòng độc lập tương ứng để dễ dàng phân bổ.
+
+* **2 Cơ chế chia bill linh hoạt (Split Modes)**:
+  * **Cơ chế 1 — Chia đều cho tất cả thành viên (Split Equally)**:
+    * Không yêu cầu gán món cho từng thành viên.
+    * Lấy toàn bộ tổng hóa đơn thực tế (bao gồm tiền món, cộng chi phí phát sinh/thuế/phí, trừ giảm giá/voucher) chia đều cho số lượng thành viên xác nhận tham gia cuộc hẹn ($N$).
+    * Số tiền tạm tính mỗi người $= \lfloor \text{Tổng bill} / N \rfloor$.
+  * **Cơ chế 2 — Chia theo đầu người / Gán món cho từng thành viên (Split by Item Assignment)**:
+    * Cho phép gán từng thành viên chịu trách nhiệm chi trả cho từng món/hạng mục trong bill.
+    * *Ví dụ:*
+      * Nước lọc A (1) $\rightarrow$ Chịu trách nhiệm: Thành viên A
+      * Nước lọc A (2) $\rightarrow$ Chịu trách nhiệm: Thành viên B
+      * Cafe B $\rightarrow$ Chịu trách nhiệm: Thành viên C
+      * Nước ép C $\rightarrow$ Chịu trách nhiệm: Thành viên D
+    * Cho phép **1 thành viên chịu trách nhiệm cho nhiều hạng mục trong cùng 1 bill** (phục vụ trường hợp bao bạn bè, thanh toán hộ, gọi nhiều món...).
+    * Trường hợp món dùng chung cho một nhóm: Cho phép chọn nhiều thành viên cùng chia món đó (chia đều tiền món đó cho số người được chọn). Nếu không gán ai cụ thể, món đó được chia đều cho tất cả thành viên.
+
+* **Công thức tính toán — Phân bổ Giảm giá & Chi phí phát sinh**:
+  * Các hạng mục cấu thành hóa đơn:
+    * **Tổng tiền món (Subtotal)**: Tổng tiền các món/dịch vụ đơn lẻ.
+    * **Giảm giá / Voucher / Khuyến mãi (`discount`)**: Số tiền được giảm trừ trên hóa đơn.
+    * **Chi phí phát sinh (`extraFee` bao gồm: tiền ship, phụ thu, thuế VAT, phí dịch vụ...)**: Các khoản chi phí cộng thêm ngoài tiền món.
+  * **Quy tắc cốt lõi:** Cả **Giảm giá** và **Chi phí phát sinh** đều được **CHIA ĐỀU** vào số tiền phải thanh toán của mỗi thành viên tham gia chia bill (không chia theo tỷ lệ % tiền món).
+  * **Công thức chi tiết cho từng thành viên $i$**:
+    $$\text{itemTotal}_i = \sum \text{tiền các món thành viên } i \text{ chịu trách nhiệm}$$
+    $$\text{discountPerMember} = \left\lfloor \frac{\text{Tổng giảm giá}}{N} \right\rfloor$$
+    $$\text{extraPerMember} = \left\lfloor \frac{\text{Tổng chi phí phát sinh}}{N} \right\rfloor$$
+    $$\text{tạm tính}_i = \text{itemTotal}_i - \text{discountPerMember} + \text{extraPerMember}$$
+
+* **Thuật toán xử lý phần dư làm tròn (Rounding Remainder) & Chốt công nợ**:
+  * Làm tròn toàn bộ số tiền về số nguyên VND (`Math.floor`).
+  * Tính khoản chênh lệch làm tròn: $\Delta = \text{Tổng bill thực tế} - \sum_{i=1}^N \text{tạm tính}_i$.
+  * Toàn bộ khoản chênh lệch $\Delta$ (1–2 VND hoặc phần dư phép chia) được dồn trực tiếp vào phần tiền của Người trả hóa đơn (`payer_id`) để đảm bảo $\sum \text{finalAmount}_i \equiv \text{Tổng bill thực tế}$.
+  * Không tạo công nợ cho chính người trả hóa đơn (`payer_id`) hoặc các thành viên có tổng tiền phải trả $\le 0\text{ VND}$.
+
+* **Ví dụ minh họa chuẩn**:
+  * Giả sử cuộc hẹn có 2 thành viên A và B cùng tham gia:
+    * Nước lọc A: 45.000 VND $\rightarrow$ Chịu trách nhiệm chi trả: Thành viên A
+    * Cafe B: 55.000 VND $\rightarrow$ Chịu trách nhiệm chi trả: Thành viên B
+    * Giảm giá (Voucher): 30.000 VND $\rightarrow$ Mỗi người được giảm $30.000 / 2 = 15.000\text{ VND}$
+    * Chi phí phát sinh (Ship / Phụ thu / Phí DV): 10.000 VND $\rightarrow$ Mỗi người chịu thêm $10.000 / 2 = 5.000\text{ VND}$
+    * $\Rightarrow$ **Tổng tiền A phải thanh toán:** $45.000 - 15.000 + 5.000 = 35.000\text{ VND}$
+    * $\Rightarrow$ **Tổng tiền B phải thanh toán:** $55.000 - 15.000 + 5.000 = 45.000\text{ VND}$
+    * *Kiểm tra:* Tổng bill gốc = $45.000 + 55.000 - 30.000 + 10.000 = 80.000\text{ VND}$. Tổng tiền A + B = $35.000 + 45.000 = 80.000\text{ VND}$ (Chính xác tuyệt đối).
 
 ### 2. 🗳️ Bình Chọn (Voting)
 - Bình chọn địa điểm / thời gian / hoạt động giữa các thành viên trong cuộc hẹn trước khi chốt.

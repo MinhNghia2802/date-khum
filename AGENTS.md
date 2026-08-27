@@ -69,21 +69,21 @@
 * **KHÔNG:** Không làm OTP SMS, không làm đăng nhập mạng xã hội (Google, Facebook...), không áp đặt độ phức tạp mật khẩu phiền toái.
 
 ### 2. Hệ thống Bạn bè (Friendship)
-* **Giới hạn cứng:** Mỗi tài khoản có **TỐI ĐA 10 BẠN BÈ**. Khi đã đủ 10 bạn, hệ thống phải chặn không cho gửi hoặc chấp nhận thêm lời mời kết bạn mới (kèm thông báo rõ ràng).
+* **Giới hạn bạn bè:** ❌ Không giới hạn số lượng bạn bè.
 * **Tìm kiếm bạn bè:** Tìm chính xác hoặc gần đúng theo **Số điện thoại** hoặc **Username**.
 * **Chi tiết bạn bè `/friends/[profileId]`:** Chỉ hai bên của friendship `accepted` được truy cập. Hiển thị ngày kết bạn từ `responded_at`, số ngày bạn bè theo ngày lịch Việt Nam, tổng cuộc hẹn có cả hai participant và tổng cuộc hẹn `completed` mà cả hai `accepted`; danh sách cuộc hẹn phải phân trang và kiểm tra quyền ở server.
-* **Công nợ theo hóa đơn:** Phải tách `payer_id` khỏi `uploader_id`; tạo duy nhất một debt cho `(receipt_id, creditor_id, debtor_id)`, số nguyên VND > 0. Không tự bù trừ công nợ hai chiều và không để unfriend xóa nghĩa vụ tài chính.
+* **Công nợ theo hóa đơn & Đối soát tập trung:** Phải tách `payer_id` khỏi `uploader_id`; tạo duy nhất một debt cho `(receipt_id, creditor_id, debtor_id)`, số nguyên VND > 0. Không tự bù trừ công nợ hai chiều. Công nợ sau khi unfriend hoặc trong cuộc hẹn nhóm được quản lý & đối soát qua trang/modal **Công Nợ Tập Trung** (`/expenses` hoặc `/debts`) hoặc màn `/dates/[id]`.
 * **Thanh toán:** Chỉ cho phép `unpaid → submitted → confirmed` hoặc `submitted → rejected → submitted`. Người nợ submit, chủ nợ confirm/reject; reject bắt buộc lý do 1–300 ký tự. Mọi transition có audit, idempotency, concurrency check và notification chống trùng.
 * **QR:** Chỉ người nợ được xem QR của chủ nợ cho đúng debt; QR dùng đúng số tiền và mã nội dung duy nhất. Không tạo QR khi thiếu cấu hình ngân hàng và không làm lộ dữ liệu ngoài phạm vi hai bên.
 
 ### 3. Vòng đời Cuộc hẹn (Date Lifecycle)
 * **Trạng thái cuộc hẹn:**
   * `Pending` (Chờ xác nhận): trạng thái ngay sau khi tạo.
-  * `Upcoming` (Sắp diễn ra): chỉ khi chưa đến `starts_at` và có ít nhất 02 người xác nhận tham gia. Nếu có người từ chối nhưng vẫn còn từ 02 người xác nhận, vẫn là `Upcoming`; không bắt buộc 100% đồng ý.
-  * `Cancelled` (Đã hủy): nếu chỉ có 01 người được mời và họ từ chối, hoặc tất cả người được mời từ chối; cũng dùng khi người tạo xác nhận cuộc hẹn không hoàn thành. Mọi chuyển sang `Cancelled` đều bắt buộc lý do 1–300 ký tự, ở mọi thời điểm.
-  * `AwaitingReview` (Chờ đánh giá): tự động khi hiện tại vượt qua `starts_at`, dù trước đó là `Pending` hay `Upcoming`.
-  * `Completed` (Hoàn thành): người tạo xác nhận hoàn thành từ `AwaitingReview` $\rightarrow$ **Cộng 1 điểm bạn bè cho tất cả người tham gia**.
-  * `confirmed_count` đếm các participant có `response = accepted`, bao gồm người tạo nếu họ tham gia. Khi nhiều điều kiện cùng đúng, ưu tiên `Cancelled` do không đủ người, rồi `AwaitingReview`, rồi `Upcoming`, cuối cùng giữ `Pending`.
+  * `Upcoming` (Sắp diễn ra): chỉ khi chưa đến `starts_at` và có ít nhất 02 người xác nhận tham gia. Nếu có người từ chối nhưng vẫn còn từ 02 người xác nhận, vẫn là `Upcoming`; không bắt buộc 100% đồng ý. Người tạo có quyền xác nhận hoàn thành sớm (`Completed`) hoặc hủy (`Cancelled`).
+  * `Cancelled` (Đã hủy): nếu chỉ có 01 người được mời và họ từ chối, hoặc tất cả người được mời từ chối; cũng dùng khi người tạo xác nhận cuộc hẹn không hoàn thành hoặc khi quá giờ `starts_at` mà < 2 người `accepted`. Hủy thủ công do user gõ 1–300 ký tự; Hủy tự động bởi hệ thống tự gán lý do mặc định chuẩn.
+  * `AwaitingReview` (Chờ đánh giá): tự động khi hiện tại vượt qua `starts_at` **VÀ có ít nhất 02 người `accepted`**.
+  * `Completed` (Hoàn thành): người tạo xác nhận hoàn thành từ `Upcoming` (hoàn thành sớm trước thời hạn hẹn) hoặc từ `AwaitingReview` $\rightarrow$ **Cộng 1 điểm bạn bè cho tất cả cặp người tham gia đang là bạn bè**.
+  * `confirmed_count` đếm các participant có `response = accepted`. **Người tạo cuộc hẹn LUÔN LUÔN mặc định là 1 participant với `response = accepted` ban đầu.** Khi nhiều điều kiện cùng đúng, ưu tiên `Cancelled` do không đủ người / quá giờ, rồi `AwaitingReview`, rồi `Upcoming`, cuối cùng giữ `Pending`.
 * **Dress Code:** Tùy chọn, tối đa chọn **3 màu** từ danh sách 13 màu cố định (*Đen, Trắng, Đỏ, Xanh dương, Xanh lá, Vàng, Hồng, Cam, Tím, Nâu, Xám, Be, Navy*).
 
 ### 4. Điểm Bạn Bè & Huy Hiệu (Gamification)
@@ -96,14 +96,15 @@
 * Dashboard hiển thị ngăn xếp top 5 chuỗi đang hoạt động với user hiện tại, sắp xếp theo `current_streak`, `longest_streak`, tuần gần nhất rồi tên; tuyệt đối không dùng tổng số cuộc hẹn hoàn thành thay cho chuỗi.
 * **Block Điểm gắn kết:** Lấy top 5 bạn bè theo điểm song phương giảm dần (hòa điểm thì tên A–Z), giữ nguyên kích thước card và chỉ hiển thị 01 người mỗi lần. Tự chuyển bản ghi sau mỗi 10 giây, lặp vòng, tạm dừng khi tab ẩn; chỉ dùng fade opacity và tuân thủ `prefers-reduced-motion`.
 
-### 5. Chia Bill Nâng Cao với AI Gemini (OCR)
-* Tải ảnh hóa đơn $\rightarrow$ Gửi lên Gemini API với Structured Prompt $\rightarrow$ Trả về JSON gồm:
-  * Danh sách món/dịch vụ + đơn giá
-  * Tổng tiền bill gốc
-  * Tiền thuế / phí dịch vụ
-  * Giảm giá / Khuyến mãi / Voucher
-* Cho phép gán từng món cho người cụ thể hoặc chia đều.
-* Tự động trừ khuyến mãi và chia đều thuế/phí theo tỷ lệ phần trăm tiền món của từng người.
+### 5. Chia Bill Nâng Cao với AI Gemini (OCR) & Nhập Thủ Công
+* **Tách món độc lập (Không gộp theo số lượng):** Mọi món/hạng mục có số lượng $Q > 1$ đều phải được tách thành $Q$ dòng độc lập (mỗi dòng số lượng = 1, đơn giá = thành tiền) cho cả Quét AI OCR và Nhập thủ công.
+* **2 Cơ chế chia bill:**
+  * **Chia đều:** Tổng bill thực tế (sau khi trừ giảm giá, cộng chi phí phát sinh/thuế/phí) chia đều cho tất cả thành viên xác nhận tham gia ($N$). Không yêu cầu gán món.
+  * **Chia theo đầu người (Gán món):** Cho phép gán từng thành viên chịu trách nhiệm chi trả cho từng món cụ thể. Một thành viên có thể chịu trách nhiệm cho nhiều hạng mục trong 1 bill (bao người khác, gọi nhiều món...).
+* **Công thức tính toán (Giảm giá & Chi phí phát sinh):**
+  * Tiền món của từng người: $\text{itemTotal}_i = \sum \text{tiền các món thành viên } i \text{ chịu trách nhiệm}$.
+  * **Giảm giá (Voucher/Khuyến mãi) và Chi phí phát sinh (Ship/Phụ thu/Thuế/Phí DV) đều được CHIA ĐỀU** cho tất cả $N$ thành viên: $\text{tạm tính}_i = \text{itemTotal}_i - \lfloor \text{Giảm giá}/N \rfloor + \lfloor \text{Phát sinh}/N \rfloor$.
+* **Thuật toán xử lý phần dư làm tròn (Rounding Remainder):** Làm tròn `Math.floor` về số nguyên VND; dồn chênh lệch phần dư 1–2 VND vào phần tiền của Người trả hóa đơn (`payer_id`) để đảm bảo $\sum \text{finalAmount}_i \equiv \text{Tổng bill thực tế}$. Không tạo công nợ cho người có số tiền $\le 0\text{ VND}$.
 
 ---
 
@@ -144,11 +145,11 @@ date-khum/
 - [ ] Bố cục giao diện tuân thủ Grid System: Các block nội dung ngang hàng có cùng chiều cao (equal height), không bị thò thụt hay lệch kích thước.
 - [ ] Giao diện đúng mã màu `#1C1540`, `#FF61BF`, `#F2EDE3` và thuần Dark Mode.
 - [ ] Không có text Tiếng Anh trên UI người dùng.
-- [ ] Giới hạn tối đa 10 bạn bè hoạt động chính xác.
+- [ ] Hệ thống bạn bè không giới hạn số lượng, kết bạn/hủy kết bạn hoạt động chính xác.
 - [ ] Màn chi tiết bạn bè tính đúng ngày kết bạn, số ngày, thống kê/lịch sử cuộc hẹn và chỉ hai bên có quyền truy cập.
 - [ ] Công nợ, QR và vòng đời `unpaid/submitted/rejected/confirmed` đúng vai trò debtor/creditor, có audit, idempotency, RLS và notification.
 - [ ] Luồng tạo Date, chọn bạn bè, chọn Dresscode (tối đa 3 màu) hoạt động mượt mà.
-- [ ] OCR hóa đơn bóc tách chính xác và bảng tính chia tiền chuẩn từng đồng (VND).
+- [ ] OCR hóa đơn bóc tách chính xác và bảng tính chia tiền chuẩn từng đồng (VND), phần dư dồn vào payer.
 - [ ] Realtime Chat và Realtime Thông báo hoạt động không bị lag/duplicate tin nhắn.
 - [ ] Responsive hoàn hảo trên màn hình điện thoại (mobile viewport).
 - [ ] Code sạch, có typing đầy đủ trong TypeScript, không có lỗi linter/build.

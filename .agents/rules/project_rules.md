@@ -37,7 +37,7 @@
 * Đăng nhập bằng **SĐT + Mật khẩu** (Không OTP, Không MXH).
 * Username có `@`, tối thiểu 3 ký tự, **bắt buộc unique**.
 * **Tối đa 10 bạn bè** cho mỗi tài khoản.
-* Trạng thái Date: `Pending` -> `Confirmed` -> `InProgress` -> `Completed` / `Failed` (hoặc `Cancelled`).
-* **Cộng 1 điểm bạn bè** cho tất cả người tham gia khi Date `Completed`. Điểm **không bao giờ bị trừ**.
+* Trạng thái Date: `Pending` -> `Upcoming` -> `AwaitingReview` / `Completed` (hoàn thành sớm từ Upcoming hoặc sau giờ hẹn từ AwaitingReview) / `Cancelled`.
+* **Cộng 1 điểm bạn bè** cho các cặp bạn bè tham gia khi Date `Completed`. Điểm **không bao giờ bị trừ**.
 * Dress Code tối đa **3 màu** từ bộ 13 màu quy định.
 * Tách bill OCR AI chuẩn xác, gán món và chia tiền theo tỷ lệ.

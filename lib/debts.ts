@@ -1,8 +1,11 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { currentUser } from "@/lib/demo-data";
 import type { Debt } from "@/types";
 
 export async function getDebts(filter = "all", profileId?: string): Promise<{ debts: Debt[]; currentUserId?: string }> {
+  if (!isSupabaseConfigured) return { debts: [], currentUserId: currentUser.id };
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return { debts: [] };

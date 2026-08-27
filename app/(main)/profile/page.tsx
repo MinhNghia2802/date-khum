@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { CalendarDays, Camera, ChevronRight, Images, Phone, UsersRound } from "lucide-react";
+import { CalendarDays, Camera, Check, ChevronRight, Crown, Flame, Images, Phone, Trophy, UsersRound } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -43,6 +43,15 @@ export default async function ProfilePage() {
             </CardContent>
           </Card>
         </Link>
+
+        <Card className="h-full overflow-hidden">
+          <CardHeader><div><h2 className="flex items-center gap-2 text-lg font-bold"><Trophy className="size-5 text-amber-300" /> Huy hiệu đã mở khóa</h2><p className="mt-1 text-sm text-[#8f88a8]">Những thành tích gắn kết bạn đã đạt được cùng hội bạn.</p></div><Badge variant="pink">3 đã đạt</Badge></CardHeader>
+          <CardContent><div className="grid auto-rows-fr gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="flex h-full items-center gap-3.5 rounded-xl border border-amber-300/20 bg-amber-300/[0.04] p-3.5"><span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-amber-300/10 text-amber-200 shadow-[0_0_16px_rgba(252,211,77,0.15)]"><Check className="size-5" /></span><div><p className="font-semibold">Cạ cứng</p><p className="text-xs text-[#8f88a8]">Đạt 10 điểm cùng 1 người bạn</p></div></div>
+            <div className="flex h-full items-center gap-3.5 rounded-xl border border-[#ff61bf]/20 bg-[#ff61bf]/[0.04] p-3.5"><span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#ff61bf]/10 text-[#ff8bce] shadow-[0_0_16px_rgba(255,97,191,0.15)]"><Crown className="size-5" /></span><div><p className="font-semibold">Thánh đi quẩy</p><p className="text-xs text-[#8f88a8]">Hoàn thành 5 cuộc hẹn</p></div></div>
+            <div className="flex h-full items-center gap-3.5 rounded-xl border border-orange-400/20 bg-orange-400/[0.04] p-3.5"><span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-orange-400/10 text-orange-300 shadow-[0_0_16px_rgba(251,146,60,0.15)]"><Flame className="size-5" /></span><div><p className="font-semibold">Người giữ lửa</p><p className="text-xs text-[#8f88a8]">Duy trì chuỗi hẹn hò 3 tuần</p></div></div>
+          </div></CardContent>
+        </Card>
 
         <section>
           <Link href="/dates?tab=upcoming" className="mb-4 flex items-center justify-between rounded-xl outline-none hover:text-[#ff8bce] focus-visible:ring-2 focus-visible:ring-[#ff61bf]">

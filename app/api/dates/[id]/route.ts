@@ -17,8 +17,14 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       const { error } = await supabase.from("date_participants").update({ response: body.response, responded_at: new Date().toISOString() }).eq("date_id", id).eq("profile_id", auth.user.id);
       if (error) throw error;
     } else {
-      const { error } = await supabase.from("dates").update({ status: body.status, cancellation_reason: body.status === "cancelled" ? body.reason : null, updated_at: new Date().toISOString() }).eq("id", id).eq("creator_id", auth.user.id);
+      const { data: date, error: dateError } = await supabase.from("dates").select("creator_id,status").eq("id", id).maybeSingle();
+      if (dateError) throw dateError;
+      if (!date) return NextResponse.json({ message: "Không tìm thấy cuộc hẹn." }, { status: 404 });
+      if (date.creator_id !== auth.user.id) return NextResponse.json({ message: "Chỉ người tạo mới có thể cập nhật kết quả cuộc hẹn." }, { status: 403 });
+      if (body.status === "completed" && date.status !== "upcoming" && date.status !== "awaiting_review") return NextResponse.json({ message: "Chỉ có thể hoàn thành cuộc hẹn đang sắp diễn ra hoặc chờ đánh giá." }, { status: 409 });
+      const { data: updatedDate, error } = await supabase.from("dates").update({ status: body.status, cancellation_reason: body.status === "cancelled" ? body.reason : null, updated_at: new Date().toISOString() }).eq("id", id).eq("creator_id", auth.user.id).eq("status", date.status).select("id").maybeSingle();
       if (error) throw error;
+      if (!updatedDate) return NextResponse.json({ message: "Trạng thái cuộc hẹn vừa thay đổi. Vui lòng tải lại trang." }, { status: 409 });
     }
     return NextResponse.json({ ok: true });
   } catch (error) {

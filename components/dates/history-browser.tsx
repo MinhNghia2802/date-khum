@@ -1,19 +1,22 @@
 "use client";
-import { useMemo, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { ArrowUpRight, CalendarDays, MapPin } from "lucide-react";
-import { Avatar } from "@/components/ui/avatar";
+import { useMemo, useState } from "react";
+import { CalendarCheck, Images } from "lucide-react";
+import { DateCard } from "@/components/dates/date-card";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { StatusBadge } from "@/components/dates/status-badge";
-import { formatDate } from "@/lib/utils";
+import type { ProfilePhoto } from "@/lib/data";
 import type { DatePlan } from "@/types";
 
-export function HistoryBrowser({ dates }: { dates: DatePlan[] }) {
-  const [status,setStatus]=useState("all"); const [from,setFrom]=useState(""); const [to,setTo]=useState(""); const [person,setPerson]=useState("");
-  const people=useMemo(()=>[...new Map(dates.flatMap(d=>d.participants).map(p=>[p.id,p])).values()].sort((a,b)=>a.fullName.localeCompare(b.fullName,"vi")),[dates]);
-  const visible=dates.filter(d=>(status==="all"||d.status===status)&&(!from||d.startsAt>=from)&&(!to||d.startsAt.slice(0,10)<=to)&&(!person||d.participants.some(p=>p.id===person)));
-  return <><Card className="mb-5 grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4"><select value={status} onChange={e=>setStatus(e.target.value)} className="h-10 rounded-xl border border-white/10 bg-[#211947] px-3 text-sm"><option value="all">Mọi trạng thái</option><option value="completed">Hoàn thành</option><option value="cancelled">Đã hủy</option><option value="awaiting_review">Chờ đánh giá</option><option value="upcoming">Sắp tới</option></select><Input type="date" value={from} onChange={e=>setFrom(e.target.value)} aria-label="Từ ngày"/><Input type="date" value={to} onChange={e=>setTo(e.target.value)} aria-label="Đến ngày"/><select value={person} onChange={e=>setPerson(e.target.value)} className="h-10 rounded-xl border border-white/10 bg-[#211947] px-3 text-sm"><option value="">Mọi người tham gia</option>{people.map(p=><option key={p.id} value={p.id}>{p.fullName}</option>)}</select></Card>
-  <div className="grid auto-rows-fr gap-4 md:grid-cols-2">{visible.map(plan=><Link href={`/dates/${plan.id}`} key={plan.id} className="group h-full"><Card className="flex h-full min-h-56 flex-col p-5 sm:p-6"><div className="flex items-start justify-between gap-4"><StatusBadge status={plan.status}/><ArrowUpRight className="size-5 text-[#77708f] group-hover:text-[#ff8bce]"/></div><h2 className="mt-5 text-lg font-bold">{plan.title}</h2><div className="mt-3 space-y-2 text-sm text-[#8f88a8]"><p className="flex items-center gap-2"><CalendarDays className="size-4"/>{formatDate(plan.startsAt,true)}</p>{plan.activities[0]?.location&&<p className="flex items-center gap-2"><MapPin className="size-4"/>{plan.activities[0].location}</p>}</div><div className="mt-auto flex -space-x-2 pt-5">{plan.participants.slice(0,6).map(p=><Avatar key={p.id} name={p.fullName} className="size-8 border-2 border-[#2a2055]"/>)}</div></Card></Link>)}</div>{!visible.length&&<Card className="mt-4 p-10 text-center text-sm text-[#8f88a8]">Không có cuộc hẹn phù hợp với bộ lọc.<Button variant="ghost" className="ml-2" onClick={()=>{setStatus("all");setFrom("");setTo("");setPerson("");}}>Xóa bộ lọc</Button></Card>}</>;
+const tabs = [{ value: "all", label: "Tất cả" }, { value: "completed", label: "Đã hoàn thành" }, { value: "cancelled", label: "Đã hủy" }] as const;
+export function HistoryBrowser({ dates, photos }: { dates: DatePlan[]; photos: ProfilePhoto[] }) {
+  const [status, setStatus] = useState<(typeof tabs)[number]["value"]>("all");
+  const pastDates = useMemo(() => dates.filter((date) => new Date(date.startsAt).getTime() <= Date.now()), [dates]);
+  const visible = status === "all" ? pastDates : pastDates.filter((date) => date.status === status);
+  return <div className="space-y-6">
+    <div className="grid auto-rows-fr gap-3 sm:grid-cols-2"><Card className="h-full p-5"><CalendarCheck className="size-5 text-[#ff8bce]" /><p className="mt-3 text-sm text-[#8f88a8]">Tổng cuộc hẹn đã qua</p><p className="mt-1 text-2xl font-extrabold">{pastDates.length}</p></Card><Card className="h-full p-5"><Images className="size-5 text-[#ff8bce]" /><p className="mt-3 text-sm text-[#8f88a8]">Tổng ảnh kỷ niệm</p><p className="mt-1 text-2xl font-extrabold">{photos.length}</p></Card></div>
+    <section><div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Lọc lịch sử cuộc hẹn">{tabs.map((tab) => <Button key={tab.value} size="sm" variant={status === tab.value ? "primary" : "secondary"} role="tab" aria-selected={status === tab.value} onClick={() => setStatus(tab.value)}>{tab.label}</Button>)}</div>{visible.length ? <div className="grid auto-rows-fr gap-4 md:grid-cols-2">{visible.map((date) => <DateCard key={date.id} plan={date} />)}</div> : <Card className="flex min-h-48 items-center justify-center border-dashed p-6 text-center text-sm text-[#8f88a8]">Không có cuộc hẹn phù hợp với bộ lọc.</Card>}</section>
+    <section><div className="mb-4"><h2 className="flex items-center gap-2 text-lg font-bold"><Images className="size-5 text-[#ff8bce]" /> Album ảnh kỷ niệm</h2><p className="mt-1 text-sm text-[#8f88a8]">Những khoảnh khắc được lưu lại từ các cuộc hẹn.</p></div>{photos.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{photos.map((photo) => <Link key={photo.id} href={`/dates/${photo.dateId}`} className="group relative aspect-square overflow-hidden rounded-2xl border border-white/[0.08] outline-none transition-[border-color,box-shadow] duration-200 ease-out hover:border-[#ff61bf]/60 hover:shadow-[0_0_28px_rgba(255,97,191,.22)] focus-visible:ring-2 focus-visible:ring-[#ff61bf]"><Image src={photo.url} alt={photo.name} fill unoptimized sizes="(max-width: 640px) 50vw, 33vw" className="object-cover transition-[filter] duration-200 ease-out group-hover:brightness-110" /></Link>)}</div> : <Card className="flex min-h-48 items-center justify-center border-dashed p-6 text-center text-sm text-[#8f88a8]">Chưa có ảnh kỷ niệm nào.</Card>}</section>
+  </div>;
 }

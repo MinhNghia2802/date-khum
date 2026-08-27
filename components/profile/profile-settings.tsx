@@ -1,84 +1,39 @@
 "use client";
-
-import { useRef, useState } from "react";
-import { Building2, Camera, Check, KeyRound, LogOut, Save, ShieldCheck } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Building2, Camera, KeyRound, LoaderCircle, LogOut, QrCode, Save } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { normalizeVietnamPhone } from "@/lib/utils";
 import type { Profile } from "@/types";
 
 export function ProfileSettings({ profile }: { profile: Profile }) {
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [username, setUsername] = useState(profile.username);
-  const [fullName, setFullName] = useState(profile.fullName);
-  const [avatarUrl, setAvatarUrl] = useState(profile.avatarUrl);
-  const [changingPassword, setChangingPassword] = useState(false);
-  const [newPassword, setNewPassword] = useState("");
-  const [bankCode, setBankCode] = useState(profile.bankCode ?? "");
-  const [bankAccountNumber, setBankAccountNumber] = useState(profile.bankAccountNumber ?? "");
-  const [bankAccountName, setBankAccountName] = useState(profile.bankAccountName ?? "");
-
-  async function saveProfile() {
-    if (isSupabaseConfigured) {
-      const response = await fetch("/api/profile", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fullName, username, bankCode, bankAccountNumber, bankAccountName }) });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) { toast.error(data.message ?? "Chưa thể lưu thay đổi"); return; }
-    }
-    toast.success("Đã lưu thay đổi");
-  }
-
-  async function uploadAvatar(file?: File) {
-    if (!file) return;
-    if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) { toast.error("Ảnh cần nhỏ hơn 5 MB"); return; }
-    if (!isSupabaseConfigured) { setAvatarUrl(URL.createObjectURL(file)); toast.success("Đã cập nhật ảnh minh họa"); return; }
-    const supabase = createClient();
-    const extension = file.name.split(".").pop() ?? "jpg";
-    const path = `${profile.id}/avatar.${extension}`;
-    const { error } = await supabase.storage.from("avatars").upload(path, file, { upsert: true });
-    if (error) { toast.error("Chưa thể tải ảnh lên", { description: error.message }); return; }
-    const { data } = supabase.storage.from("avatars").getPublicUrl(path);
-    await fetch("/api/profile", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fullName, username, avatarUrl: `${data.publicUrl}?v=${Date.now()}` }) });
-    setAvatarUrl(`${data.publicUrl}?v=${Date.now()}`);
-    toast.success("Đã đổi ảnh đại diện");
-  }
-
-  async function updatePassword() {
-    if (!newPassword) { toast.error("Bạn chưa nhập mật khẩu mới"); return; }
-    if (isSupabaseConfigured) {
-      const { error } = await createClient().auth.updateUser({ password: newPassword });
-      if (error) { toast.error("Chưa thể đổi mật khẩu", { description: error.message }); return; }
-    }
-    setNewPassword(""); setChangingPassword(false); toast.success("Đã đổi mật khẩu");
-  }
-
-  async function handleLogout() {
-    if (isSupabaseConfigured) {
-      const supabase = createClient();
-      await supabase.auth.signOut();
-    }
-    window.location.href = "/login";
-  }
-
-  return (
-    <div className="grid auto-rows-fr gap-4 xl:grid-cols-[1.1fr_.9fr]">
-      <Card className="h-full">
-        <CardHeader><div><h2 className="font-bold">Thông tin cá nhân</h2><p className="mt-1 text-sm text-[#8f88a8]">Cập nhật cách bạn xuất hiện với hội bạn.</p></div></CardHeader>
-        <CardContent>
-          <div className="mb-6 flex items-center gap-4"><div className="relative"><Avatar name={profile.fullName} src={avatarUrl} className="size-20 text-lg" /><input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => uploadAvatar(event.target.files?.[0])} /><button onClick={() => fileRef.current?.click()} className="absolute -bottom-1 -right-1 flex size-8 items-center justify-center rounded-full border-2 border-[#2a2055] bg-[#ff61bf] text-[#1c1540]" aria-label="Đổi ảnh đại diện"><Camera className="size-4" /></button></div><div><p className="font-bold">{profile.fullName}</p><p className="mt-1 text-sm text-[#8f88a8]">Ảnh vuông, tối đa 5 MB</p></div></div>
-          <div className="grid gap-4 sm:grid-cols-2"><label className="space-y-2 text-sm"><span className="font-medium">Tên hiển thị</span><Input value={fullName} onChange={(event) => setFullName(event.target.value)} /></label><label className="space-y-2 text-sm"><span className="font-medium">Username</span><Input value={username} onChange={(event) => setUsername(event.target.value)} /></label><label className="space-y-2 text-sm sm:col-span-2"><span className="font-medium">Số điện thoại</span><Input defaultValue={profile.phone} disabled /></label></div>
-          <Button className="mt-5" onClick={saveProfile}><Save /> Lưu thay đổi</Button>
-        </CardContent>
-      </Card>
-      <div className="grid h-full auto-rows-fr gap-4">
-        <Card className="h-full p-5 sm:p-6"><div className="flex items-center gap-3"><span className="flex size-10 items-center justify-center rounded-xl bg-[#ff61bf]/10 text-[#ff8bce]"><Building2 /></span><div><h2 className="font-bold">Tài khoản nhận tiền</h2><p className="mt-1 text-xs text-[#8f88a8]">Dùng để tạo QR đúng số tiền cho người đang nợ.</p></div></div><div className="mt-4 grid gap-3"><Input value={bankCode} onChange={(e) => setBankCode(e.target.value.toUpperCase())} placeholder="Mã ngân hàng, ví dụ MB" /><Input value={bankAccountNumber} onChange={(e) => setBankAccountNumber(e.target.value)} placeholder="Số tài khoản" /><Input value={bankAccountName} onChange={(e) => setBankAccountName(e.target.value.toUpperCase())} placeholder="Tên chủ tài khoản" /></div><Button className="mt-4" onClick={saveProfile}><Save /> Lưu tài khoản nhận tiền</Button></Card>
-        <Card className="h-full p-5 sm:p-6"><div className="flex items-start gap-3"><span className="flex size-10 items-center justify-center rounded-xl bg-emerald-300/10 text-emerald-300"><ShieldCheck /></span><div><h2 className="font-bold">Tài khoản an toàn</h2><p className="mt-1 text-sm leading-6 text-[#8f88a8]">Số điện thoại của bạn chỉ hiển thị một phần với người khác.</p></div></div>{changingPassword ? <div className="mt-5 flex gap-2"><Input type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} placeholder="Mật khẩu mới" /><Button onClick={updatePassword}>Cập nhật</Button></div> : <Button variant="secondary" className="mt-5" onClick={() => setChangingPassword(true)}><KeyRound /> Đổi mật khẩu</Button>}</Card>
-        <Card className="h-full p-5 sm:p-6"><h2 className="font-bold">Huy hiệu đã mở khóa</h2><div className="mt-4 flex items-center gap-3 rounded-xl border border-amber-300/15 bg-amber-300/[0.05] p-3"><span className="flex size-10 items-center justify-center rounded-xl bg-amber-300/10 text-amber-200"><Check /></span><div><p className="text-sm font-semibold">Cạ cứng</p><p className="text-xs text-[#8f88a8]">10 điểm cùng một người bạn</p></div></div></Card>
-        <Button variant="danger" className="justify-start" onClick={() => void handleLogout()}><LogOut /> Đăng xuất khỏi tài khoản</Button>
-      </div>
-    </div>
-  );
+  const avatarInput = useRef<HTMLInputElement>(null), qrInput = useRef<HTMLInputElement>(null);
+  const [fullName,setFullName]=useState(profile.fullName), [username,setUsername]=useState(profile.username), [avatarFile,setAvatarFile]=useState<File>(), [avatarPreview,setAvatarPreview]=useState(profile.avatarUrl);
+  const [oldPassword,setOldPassword]=useState(""), [newPassword,setNewPassword]=useState(""), [confirmPassword,setConfirmPassword]=useState("");
+  const [bankCode,setBankCode]=useState(profile.bankCode??""), [bankAccountNumber,setBankAccountNumber]=useState(profile.bankAccountNumber??""), [bankAccountName,setBankAccountName]=useState(profile.bankAccountName??"");
+  const [savedAccount,setSavedAccount]=useState({fullName:profile.fullName,username:profile.username,avatarUrl:profile.avatarUrl}), [savedBank,setSavedBank]=useState({bankCode:profile.bankCode??"",bankAccountNumber:profile.bankAccountNumber??"",bankAccountName:profile.bankAccountName??""});
+  const [busy,setBusy]=useState<"account"|"password"|"bank"|"qr">();
+  useEffect(()=>()=>{if(avatarPreview?.startsWith("blob:")) URL.revokeObjectURL(avatarPreview)},[avatarPreview]);
+  const accountDirty=fullName!==savedAccount.fullName||username!==savedAccount.username||!!avatarFile, passwordDirty=!!(oldPassword&&newPassword&&confirmPassword), bankDirty=bankCode!==savedBank.bankCode||bankAccountNumber!==savedBank.bankAccountNumber||bankAccountName!==savedBank.bankAccountName;
+  async function patchProfile(body:Record<string,string|undefined>){const response=await fetch("/api/profile",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.message??"Chưa thể lưu thay đổi")}
+  function selectAvatar(file?:File){if(!file)return;if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>5*1024*1024){toast.error("Ảnh phải là JPG, PNG hoặc WebP và không quá 5 MB");return}setAvatarFile(file);setAvatarPreview(URL.createObjectURL(file))}
+  async function saveAccount(){setBusy("account");try{let url=savedAccount.avatarUrl;if(avatarFile&&isSupabaseConfigured){const supabase=createClient(),path=`${profile.id}/avatar.${avatarFile.name.split(".").pop()?.toLowerCase()??"jpg"}`;const {error}=await supabase.storage.from("avatars").upload(path,avatarFile,{upsert:true});if(error)throw error;url=`${supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl}?v=${Date.now()}`}else if(avatarFile)url=avatarPreview;if(isSupabaseConfigured)await patchProfile({fullName,username,avatarUrl:url});setSavedAccount({fullName,username,avatarUrl:url});setAvatarFile(undefined);toast.success("Đã lưu thông tin tài khoản")}catch(error){toast.error(error instanceof Error?error.message:"Chưa thể lưu thay đổi")}finally{setBusy(undefined)}}
+  async function savePassword(){if(newPassword!==confirmPassword){toast.error("Mật khẩu xác nhận không khớp");return}if(newPassword.length<6){toast.error("Mật khẩu mới cần có ít nhất 6 ký tự");return}setBusy("password");try{if(isSupabaseConfigured){const supabase=createClient();const {error:verifyError}=await supabase.auth.signInWithPassword({phone:normalizeVietnamPhone(profile.phone??""),password:oldPassword});if(verifyError)throw new Error("Mật khẩu hiện tại không đúng");const {error}=await supabase.auth.updateUser({password:newPassword});if(error)throw error}setOldPassword("");setNewPassword("");setConfirmPassword("");toast.success("Đã đổi mật khẩu thành công")}catch(error){toast.error(error instanceof Error?error.message:"Chưa thể đổi mật khẩu")}finally{setBusy(undefined)}}
+  async function scanQr(file?:File){if(!file)return;if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>5*1024*1024){toast.error("Ảnh QR phải là JPG, PNG hoặc WebP và không quá 5 MB");return}setBusy("qr");try{const form=new FormData();form.append("qr",file);const response=await fetch("/api/ocr-qr",{method:"POST",body:form}),data=await response.json();if(!response.ok)throw new Error(data.message??"Không thể đọc mã QR");setBankCode(data.bankCode);setBankAccountNumber(data.bankAccountNumber);setBankAccountName(data.bankAccountName);toast.success("Đã nhận diện thông tin tài khoản từ mã QR!")}catch(error){toast.error(error instanceof Error?error.message:"Không thể đọc mã QR")}finally{setBusy(undefined);if(qrInput.current)qrInput.current.value=""}}
+  async function saveBank(){setBusy("bank");try{if(!bankCode.trim()||!bankAccountNumber.trim()||!bankAccountName.trim())throw new Error("Vui lòng nhập đủ thông tin tài khoản nhận tiền");if(isSupabaseConfigured)await patchProfile({fullName:savedAccount.fullName,username:savedAccount.username,bankCode,bankAccountNumber,bankAccountName});setSavedBank({bankCode,bankAccountNumber,bankAccountName});toast.success("Đã lưu tài khoản nhận tiền")}catch(error){toast.error(error instanceof Error?error.message:"Chưa thể lưu tài khoản nhận tiền")}finally{setBusy(undefined)}}
+  async function logout(){if(isSupabaseConfigured)await createClient().auth.signOut();window.location.href="/login"}
+  const Loading=()=> <LoaderCircle className="animate-spin"/>;
+  return <div className="mx-auto w-full max-w-3xl space-y-6">
+    <Card><CardHeader><div><h2 className="font-bold">Thông tin tài khoản</h2><p className="mt-1 text-sm text-[#8f88a8]">Cập nhật cách bạn xuất hiện với hội bạn.</p></div></CardHeader><CardContent><div className="mb-6 flex items-center gap-4"><div className="relative"><Avatar name={fullName} src={avatarPreview} className="size-20 text-lg"/><input ref={avatarInput} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={e=>selectAvatar(e.target.files?.[0])}/><button type="button" onClick={()=>avatarInput.current?.click()} className="absolute -bottom-1 -right-1 flex size-8 items-center justify-center rounded-full border-2 border-[#2a2055] bg-[#ff61bf] text-[#1c1540] outline-none focus-visible:ring-2 focus-visible:ring-[#ff61bf]" aria-label="Đổi ảnh đại diện"><Camera className="size-4"/></button></div><div><p className="font-bold">Ảnh đại diện</p><p className="mt-1 text-sm text-[#8f88a8]">JPG, PNG hoặc WebP, tối đa 5 MB</p></div></div><div className="grid grid-cols-1 gap-4 sm:grid-cols-2"><Field label="Tên hiển thị"><Input value={fullName} onChange={e=>setFullName(e.target.value)}/></Field><Field label="Username"><Input value={username} onChange={e=>setUsername(e.target.value)}/></Field><label className="space-y-2 text-sm sm:col-span-2"><span className="font-medium">Số điện thoại</span><Input value={profile.phone??""} disabled/><span className="block text-xs text-[#8f88a8]">Số điện thoại định danh không thể thay đổi.</span></label></div><SaveButton dirty={accountDirty} loading={busy==="account"} action={saveAccount}/></CardContent></Card>
+    <Card><CardHeader><div><h2 className="flex items-center gap-2 font-bold"><KeyRound className="size-5 text-[#ff8bce]"/> Đổi mật khẩu</h2><p className="mt-1 text-sm text-[#8f88a8]">Xác nhận mật khẩu hiện tại để bảo vệ tài khoản.</p></div></CardHeader><CardContent><div className="grid gap-4"><Field label="Mật khẩu cũ"><Input type="password" value={oldPassword} onChange={e=>setOldPassword(e.target.value)} placeholder="Nhập mật khẩu hiện tại"/></Field><Field label="Mật khẩu mới"><Input type="password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="Nhập mật khẩu mới (tối thiểu 6 ký tự)"/></Field><Field label="Xác nhận mật khẩu mới"><Input type="password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder="Nhập lại mật khẩu mới"/></Field></div><SaveButton dirty={passwordDirty} loading={busy==="password"} action={savePassword}/></CardContent></Card>
+    <Card><CardHeader><div><h2 className="flex items-center gap-2 font-bold"><Building2 className="size-5 text-[#ff8bce]"/> Tài khoản nhận tiền</h2><p className="mt-1 text-sm text-[#8f88a8]">Dùng để tạo QR đúng số tiền cho người đang nợ.</p></div></CardHeader><CardContent><div className="grid gap-4"><Field label="Mã ngân hàng"><Input value={bankCode} onChange={e=>setBankCode(e.target.value.toUpperCase())} placeholder="Ví dụ: MB, VCB, ACB"/></Field><Field label="Số tài khoản"><Input inputMode="numeric" value={bankAccountNumber} onChange={e=>setBankAccountNumber(e.target.value.replace(/\D/g,""))} placeholder="Nhập số tài khoản"/></Field><Field label="Tên chủ tài khoản"><Input value={bankAccountName} onChange={e=>setBankAccountName(e.target.value.toUpperCase())} placeholder="Nhập tên chủ tài khoản"/></Field></div><input ref={qrInput} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={e=>void scanQr(e.target.files?.[0])}/><div className="mt-5 flex flex-wrap gap-3"><Button variant="secondary" disabled={busy==="qr"} onClick={()=>qrInput.current?.click()}>{busy==="qr"?<Loading/>:<QrCode/>} Quét mã QR ngân hàng</Button><SaveButton dirty={bankDirty} loading={busy==="bank"} action={saveBank} className="mt-0"/></div></CardContent></Card>
+    <Card className="p-5 sm:p-6"><div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center"><div><h2 className="font-bold">Đăng xuất tài khoản</h2><p className="mt-1 text-sm text-[#8f88a8]">Đăng xuất phiên làm việc hiện tại trên thiết bị này.</p></div><Button variant="danger" onClick={()=>void logout()}><LogOut/> Đăng xuất</Button></div></Card>
+  </div>;
 }
+function Field({label,children}:{label:string;children:React.ReactNode}){return <label className="space-y-2 text-sm"><span className="font-medium">{label}</span>{children}</label>}
+function SaveButton({dirty,loading,action,className="mt-5"}:{dirty:boolean;loading:boolean;action:()=>Promise<void>;className?:string}){return <Button className={`${className} disabled:cursor-not-allowed`} disabled={!dirty||loading} onClick={()=>void action()}>{loading?<LoaderCircle className="animate-spin"/>:<Save/>} Lưu thay đổi</Button>}

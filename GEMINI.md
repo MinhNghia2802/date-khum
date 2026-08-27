@@ -79,10 +79,10 @@
 ### 3. Vòng đời Cuộc hẹn (Date Lifecycle)
 * **Trạng thái cuộc hẹn:**
   * `Pending` (Chờ xác nhận): trạng thái ngay sau khi tạo.
-  * `Upcoming` (Sắp diễn ra): chỉ khi chưa đến `starts_at` và có ít nhất 02 người xác nhận tham gia. Nếu có người từ chối nhưng vẫn còn từ 02 người xác nhận, vẫn là `Upcoming`; không bắt buộc 100% đồng ý.
+  * `Upcoming` (Sắp diễn ra): chỉ khi chưa đến `starts_at` và có ít nhất 02 người xác nhận tham gia. Nếu có người từ chối nhưng vẫn còn từ 02 người xác nhận, vẫn là `Upcoming`; không bắt buộc 100% đồng ý. Người tạo có quyền xác nhận hoàn thành sớm (`Completed`) hoặc hủy cuộc hẹn (`Cancelled`).
   * `Cancelled` (Đã hủy): nếu chỉ có 01 người được mời và họ từ chối, hoặc tất cả người được mời từ chối; cũng dùng khi người tạo xác nhận cuộc hẹn không hoàn thành hoặc khi quá giờ `starts_at` mà < 2 người `accepted`. Hủy thủ công do user gõ 1–300 ký tự; Hủy tự động bởi hệ thống tự gán lý do mặc định chuẩn.
   * `AwaitingReview` (Chờ đánh giá): tự động gán khi hiện tại vượt qua `starts_at` **VÀ có ít nhất 02 người `accepted`**.
-  * `Completed` (Hoàn thành): người tạo xác nhận hoàn thành từ `AwaitingReview` $\rightarrow$ **Cộng 1 điểm bạn bè cho tất cả cặp người tham gia đang là bạn bè**.
+  * `Completed` (Hoàn thành): người tạo xác nhận hoàn thành từ `Upcoming` (hoàn thành sớm trước thời hạn hẹn) hoặc từ `AwaitingReview` $\rightarrow$ **Cộng 1 điểm bạn bè cho tất cả cặp người tham gia đang là bạn bè**.
   * `confirmed_count` đếm các participant có `response = accepted`. **Người tạo cuộc hẹn LUÔN LUÔN mặc định là 1 participant với `response = accepted` ban đầu.** Khi nhiều điều kiện cùng đúng, ưu tiên `Cancelled` do không đủ người / quá giờ, rồi `AwaitingReview`, rồi `Upcoming`, cuối cùng giữ `Pending`.
 * **Dress Code:** Tùy chọn, tối đa chọn **3 màu** từ danh sách 13 màu cố định (*Đen, Trắng, Đỏ, Xanh dương, Xanh lá, Vàng, Hồng, Cam, Tím, Nâu, Xám, Be, Navy*).
 
@@ -96,15 +96,15 @@
 * Dashboard hiển thị ngăn xếp top 5 chuỗi đang hoạt động với user hiện tại, sắp xếp theo `current_streak`, `longest_streak`, tuần gần nhất rồi tên; tuyệt đối không dùng tổng số cuộc hẹn hoàn thành thay cho chuỗi.
 * **Block Điểm gắn kết:** Lấy top 5 bạn bè theo điểm song phương giảm dần (hòa điểm thì tên A–Z), giữ nguyên kích thước card và chỉ hiển thị 01 người mỗi lần. Tự chuyển bản ghi sau mỗi 10 giây, lặp vòng, tạm dừng khi tab ẩn; chỉ dùng fade opacity và tuân thủ `prefers-reduced-motion`.
 
-### 5. Chia Bill Nâng Cao với AI Gemini (OCR)
-* Tải ảnh hóa đơn $\rightarrow$ Gửi lên Gemini API với Structured Prompt $\rightarrow$ Trả về JSON gồm:
-  * Danh sách món/dịch vụ + đơn giá
-  * Tổng tiền bill gốc
-  * Tiền thuế / phí dịch vụ
-  * Giảm giá / Khuyến mãi / Voucher
-* Cho phép gán từng món cho người cụ thể hoặc chia đều.
-* Tự động trừ khuyến mãi và chia đều thuế/phí theo tỷ lệ phần trăm tiền món của từng người.
-* **Thuật toán xử lý phần dư làm tròn (Rounding Remainder):** Làm tròn `Math.floor` về số nguyên VND; dồn chênh lệch phần dư 1–2 VND vào phần tiền của Người trả hóa đơn (`payer_id`). Không tạo công nợ cho người có số tiền `= 0 VND`.
+### 5. Chia Bill Nâng Cao với AI Gemini (OCR) & Nhập Thủ Công
+* **Tách món độc lập (Không gộp theo số lượng):** Mọi món/hạng mục có số lượng $Q > 1$ đều phải được tách thành $Q$ dòng độc lập (mỗi dòng số lượng = 1, đơn giá = thành tiền) cho cả Quét AI OCR và Nhập thủ công.
+* **2 Cơ chế chia bill:**
+  * **Chia đều:** Tổng bill thực tế (sau khi trừ giảm giá, cộng chi phí phát sinh/thuế/phí) chia đều cho tất cả thành viên xác nhận tham gia ($N$). Không yêu cầu gán món.
+  * **Chia theo đầu người (Gán món):** Cho phép gán từng thành viên chịu trách nhiệm chi trả cho từng món cụ thể. Một thành viên có thể chịu trách nhiệm cho nhiều hạng mục trong 1 bill (bao người khác, gọi nhiều món...).
+* **Công thức tính toán (Giảm giá & Chi phí phát sinh):**
+  * Tiền món của từng người: $\text{itemTotal}_i = \sum \text{tiền các món thành viên } i \text{ chịu trách nhiệm}$.
+  * **Giảm giá (Voucher/Khuyến mãi) và Chi phí phát sinh (Ship/Phụ thu/Thuế/Phí DV) đều được CHIA ĐỀU** cho tất cả $N$ thành viên: $\text{tạm tính}_i = \text{itemTotal}_i - \lfloor \text{Giảm giá}/N \rfloor + \lfloor \text{Phát sinh}/N \rfloor$.
+* **Thuật toán xử lý phần dư làm tròn (Rounding Remainder):** Làm tròn `Math.floor` về số nguyên VND; dồn chênh lệch phần dư 1–2 VND vào phần tiền của Người trả hóa đơn (`payer_id`) để đảm bảo $\sum \text{finalAmount}_i \equiv \text{Tổng bill thực tế}$. Không tạo công nợ cho người có số tiền $\le 0\text{ VND}$.
 
 ---
 

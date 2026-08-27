@@ -107,12 +107,15 @@ export type BillItem = {
   assigneeIds: string[];
 };
 
+export type BillSplitMode = "equal" | "by_item";
+
 export type ScannedBill = {
   merchantName: string;
   items: BillItem[];
   subtotal: number;
   tax: number;
   serviceFee: number;
+  extraFee: number;
   discount: number;
   total: number;
   confidence: number;

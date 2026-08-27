@@ -1,6 +1,6 @@
 export const previewFeatures = {
-  debts: false,
-  memories: false,
+  debts: true,
+  memories: true,
 } as const;
 
 export const previewDisabledMessage = "Tính năng này đang được hoàn thiện cho bản thử nghiệm.";
