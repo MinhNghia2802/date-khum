@@ -1,10 +1,10 @@
 import { PageHeading } from "@/components/common/page-heading";
 import { HistoryBrowser } from "@/components/dates/history-browser";
-import { getDatePlans, getProfilePhotos } from "@/lib/data";
+import { getProfilePhotos } from "@/lib/data";
 
 export const metadata = { title: "Kỷ niệm" };
 
 export default async function HistoryPage() {
-  const [dates, photos] = await Promise.all([getDatePlans(), getProfilePhotos(24)]);
-  return <div className="animate-float-in"><PageHeading title="Kỷ niệm & Lịch sử" description="Xem lại những khoảnh khắc và các cuộc hẹn đáng nhớ cùng hội bạn." /><HistoryBrowser dates={dates} photos={photos} /></div>;
+  const photos = await getProfilePhotos(0);
+  return <div className="animate-float-in"><PageHeading title="Kỷ niệm" description="Gom lại những khoảnh khắc đáng nhớ theo từng cuộc hẹn." /><HistoryBrowser photos={photos} /></div>;
 }

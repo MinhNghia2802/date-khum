@@ -18,7 +18,11 @@ export function ProfileSettings({ profile }: { profile: Profile }) {
   const [bankCode,setBankCode]=useState(profile.bankCode??""), [bankAccountNumber,setBankAccountNumber]=useState(profile.bankAccountNumber??""), [bankAccountName,setBankAccountName]=useState(profile.bankAccountName??"");
   const [savedAccount,setSavedAccount]=useState({fullName:profile.fullName,username:profile.username,avatarUrl:profile.avatarUrl}), [savedBank,setSavedBank]=useState({bankCode:profile.bankCode??"",bankAccountNumber:profile.bankAccountNumber??"",bankAccountName:profile.bankAccountName??""});
   const [busy,setBusy]=useState<"account"|"password"|"bank"|"qr">();
-  useEffect(()=>()=>{if(avatarPreview?.startsWith("blob:")) URL.revokeObjectURL(avatarPreview)},[avatarPreview]);
+  useEffect(() => {
+    return () => {
+      if (avatarPreview?.startsWith("blob:")) URL.revokeObjectURL(avatarPreview);
+    };
+  }, [avatarPreview]);
   const accountDirty=fullName!==savedAccount.fullName||username!==savedAccount.username||!!avatarFile, passwordDirty=!!(oldPassword&&newPassword&&confirmPassword), bankDirty=bankCode!==savedBank.bankCode||bankAccountNumber!==savedBank.bankAccountNumber||bankAccountName!==savedBank.bankAccountName;
   async function patchProfile(body:Record<string,string|undefined>){const response=await fetch("/api/profile",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.message??"Chưa thể lưu thay đổi")}
   function selectAvatar(file?:File){if(!file)return;if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>5*1024*1024){toast.error("Ảnh phải là JPG, PNG hoặc WebP và không quá 5 MB");return}setAvatarFile(file);setAvatarPreview(URL.createObjectURL(file))}

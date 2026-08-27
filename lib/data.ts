@@ -6,7 +6,7 @@ import { normalizeVietnamPhone, toVietnamLocalPhone } from "@/lib/utils";
 import type { DatePlan, FriendshipStreak, Profile } from "@/types";
 
 export type AppNotification = { id: string; title: string; detail: string; unread: boolean; href: string };
-export type ProfilePhoto = { id: string; dateId: string; url: string; name: string };
+export type ProfilePhoto = { id: string; dateId: string; url: string; name: string; dateTitle: string; dateStartsAt: string };
 
 function normalizeDateStatus(status: string): DatePlan["status"] {
   if (status === "confirmed") return "upcoming";
@@ -123,18 +123,17 @@ export async function getDatePlans(): Promise<DatePlan[]> {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (auth.user) await supabase.rpc("refresh_my_date_statuses");
-  const { data } = await supabase.from("dates").select("id,title,description,starts_at,ends_at,status,creator_id,dress_code,date_participants(profile_id,response,profiles(id,full_name,username,phone,avatar_url)),activities(id,title,location_name,reference_url,starts_at,position,activity_votes(profile_id))").order("starts_at", { ascending: false });
+  const { data } = await supabase.from("dates").select("id,title,description,starts_at,status,creator_id,dress_code,date_participants(profile_id,response,profiles(id,full_name,username,phone,avatar_url)),activities(id,title,location_name,reference_url,starts_at,position,activity_votes(profile_id))").order("starts_at", { ascending: false });
   return (data ?? []).map((row) => ({
     id: row.id,
     title: row.title,
     description: row.description ?? undefined,
     startsAt: row.starts_at,
-    endsAt: row.ends_at,
     status: normalizeDateStatus(String(row.status)),
     creatorId: row.creator_id,
     dressCode: row.dress_code ?? [],
     participants: (row.date_participants ?? []).filter((item) => item.response !== "declined").map((item) => ({ ...mapProfile((Array.isArray(item.profiles) ? item.profiles[0] : item.profiles) as Record<string, unknown>), participantResponse: item.response })),
-    activities: (row.activities ?? []).sort((a: { position: number }, b: { position: number }) => a.position - b.position).map((item: { id: string; title: string; location_name?: string; reference_url?: string; starts_at?: string; activity_votes?: { profile_id: string }[] }) => ({ id: item.id, title: item.title, location: item.location_name, referenceUrl: item.reference_url, startTime: item.starts_at ? new Date(item.starts_at).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : undefined, votes: item.activity_votes?.length ?? 0, hasVoted: item.activity_votes?.some((vote) => vote.profile_id === auth.user?.id) ?? false })),
+    activities: (row.activities ?? []).sort((a: { position: number }, b: { position: number }) => a.position - b.position).map((item: { id: string; title: string; location_name?: string | null; reference_url?: string | null; starts_at?: string | null; activity_votes?: { profile_id: string }[] }) => ({ id: item.id, title: item.title, location: item.location_name ?? undefined, referenceUrl: item.reference_url ?? undefined, startTime: item.starts_at ? new Date(item.starts_at).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : undefined, votes: item.activity_votes?.length ?? 0, hasVoted: item.activity_votes?.some((vote) => vote.profile_id === auth.user?.id) ?? false })),
   })) as DatePlan[];
 }
 
@@ -143,11 +142,14 @@ export async function getProfilePhotos(limit = 8): Promise<ProfilePhoto[]> {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return [];
-  const { data, error } = await supabase.from("date_photos").select("id,date_id,storage_path,created_at").order("created_at", { ascending: false }).limit(limit);
+  let query = supabase.from("date_photos").select("id,date_id,storage_path,created_at,dates(title,starts_at)").order("created_at", { ascending: false });
+  if (limit > 0) query = query.limit(limit);
+  const { data, error } = await query;
   if (error || !data?.length) return [];
   const photos = await Promise.all(data.map(async (photo) => {
     const { data: signed } = await supabase.storage.from("date-photos").createSignedUrl(photo.storage_path, 3600);
-    return signed?.signedUrl ? { id: String(photo.id), dateId: String(photo.date_id), url: signed.signedUrl, name: photo.storage_path.split("/").pop() ?? "Ảnh kỷ niệm" } : undefined;
+    const date = Array.isArray(photo.dates) ? photo.dates[0] : photo.dates;
+    return signed?.signedUrl ? { id: String(photo.id), dateId: String(photo.date_id), url: signed.signedUrl, name: photo.storage_path.split("/").pop() ?? "Ảnh kỷ niệm", dateTitle: date?.title ?? "Cuộc hẹn", dateStartsAt: date?.starts_at ?? photo.created_at } : undefined;
   }));
   return photos.filter((photo): photo is ProfilePhoto => Boolean(photo));
 }

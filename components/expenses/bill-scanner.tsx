@@ -104,7 +104,7 @@ export function BillScanner({ participants, dateId, currentUserId }: { participa
       target_receipt_id: receipt.id,
       shares: shares.map((share) => ({ profileId: share.participantId, amount: share.total })),
     });
-    if (finalizeError) { setSaving(false); toast.error("Chưa thể chốt hóa đơn và tạo công nợ", { description: finalizeError.message }); return; }
+    if (finalizeError) { setSaving(false); toast.error("Chưa thể chốt hóa đơn và tạo sổ nợ", { description: finalizeError.message }); return; }
     setSavedReceipts((current) => [{ id: receipt.id, merchantName: bill.merchantName || "Hóa đơn không tên", total: bill.total, createdAt: new Date().toISOString() }, ...current]);
     resetForNextReceipt();
     toast.success("Đã chốt hóa đơn", { description: "Bạn có thể tiếp tục thêm hóa đơn khác cho cuộc hẹn này." });

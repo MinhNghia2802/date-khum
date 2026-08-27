@@ -1,6 +1,6 @@
 # Date khum?
 
-Nền tảng web giúp hội bạn thân kết bạn, lên lịch hẹn, bình chọn hoạt động, trò chuyện, lưu album và chia hóa đơn bằng Gemini OCR.
+Nền tảng web giúp hội bạn thân kết bạn, trò chuyện trực tiếp 1-1 (Messenger / Locket style), lên lịch hẹn, bình chọn hoạt động, lưu album và chia hóa đơn bằng Gemini OCR.
 
 ## Chạy dự án
 
@@ -20,4 +20,4 @@ Mở `http://localhost:3000`. Nếu chưa cấu hình Supabase, ứng dụng t�
 4. Điền `GEMINI_API_KEY` để bật OCR hóa đơn thật.
 5. Chạy `npm run build` trước khi triển khai lên Vercel.
 
-Toàn bộ bucket Storage là `avatars`, `receipts`, `date-photos`; policy và realtime cho chat/thông báo đã được khai báo trong migration.
+Toàn bộ bucket Storage là `avatars`, `receipts`, `date-photos`, `chat-attachments`; policy và realtime cho direct chat/thông báo đã được khai báo trong migration.

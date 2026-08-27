@@ -35,12 +35,38 @@ export type DatePlan = {
   title: string;
   description?: string;
   startsAt: string;
-  endsAt: string;
   status: DateStatus;
   creatorId: string;
   participants: Profile[];
   dressCode: string[];
   activities: DateActivity[];
+};
+
+export type DirectMessage = {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  receiverId: string;
+  content?: string;
+  imageUrl?: string;
+  imagePath?: string;
+  createdAt: string;
+  optimistic?: boolean;
+};
+
+export type DirectConversation = {
+  conversationId?: string;
+  friend: Profile;
+  lastMessage?: string;
+  lastMessageAt?: string;
+  unreadCount: number;
+};
+
+export type DirectChatRoomData = {
+  conversationId?: string;
+  friend: Profile;
+  messages: DirectMessage[];
+  canMessage: boolean;
 };
 
 export type FriendshipStreak = {
@@ -59,6 +85,7 @@ export type SharedDate = {
   currentResponse: string;
   friendResponse: string;
   participantCount: number;
+  participants: Profile[];
 };
 
 export type DebtStatus = "unpaid" | "submitted" | "rejected" | "confirmed";

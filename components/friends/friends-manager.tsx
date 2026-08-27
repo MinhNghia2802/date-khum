@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Check, Search, UserMinus, UserPlus, X } from "lucide-react";
+import { Check, MessageCircle, Search, UserMinus, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -80,7 +80,7 @@ export function FriendsManager({ initialFriends, initialRequests }: { initialFri
         {searchResult && (
           <div className="mt-4 flex flex-col gap-3 rounded-xl border border-[#ff61bf]/20 bg-[#ff61bf]/[0.05] p-4 sm:flex-row sm:items-center">
             <div className="flex flex-1 items-center gap-3"><Avatar name={searchResult.fullName} /><div><p className="text-sm font-semibold">{searchResult.fullName}</p><p className="text-xs text-[#8f88a8]">{searchResult.username} · {searchResult.phone}</p></div></div>
-            {searchResult.status === "friend" ? <Button asChild size="sm" variant="secondary"><Link href={`/friends/${searchResult.id}`}>Xem chi tiết</Link></Button> : searchResult.status === "pending" ? <Badge variant="neutral">Đang chờ phản hồi</Badge> : <Button size="sm" onClick={() => sendRequest(searchResult)}><UserPlus /> Kết bạn</Button>}
+            {searchResult.status === "friend" ? <div className="flex gap-2"><Button asChild size="sm"><Link href={`/chat/${searchResult.id}`}><MessageCircle /> Nhắn tin</Link></Button><Button asChild size="sm" variant="secondary"><Link href={`/friends/${searchResult.id}`}>Xem chi tiết</Link></Button></div> : searchResult.status === "pending" ? <Badge variant="neutral">Đang chờ phản hồi</Badge> : <Button size="sm" onClick={() => sendRequest(searchResult)}><UserPlus /> Kết bạn</Button>}
           </div>
         )}
       </Card>
@@ -108,6 +108,7 @@ export function FriendsManager({ initialFriends, initialRequests }: { initialFri
             <Card key={person.id} className="group flex h-full items-center gap-3 p-4">
               <Avatar name={person.fullName} className="size-11" />
               <Link href={`/friends/${person.id}`} className="min-w-0 flex-1 rounded-lg"><p className="truncate text-sm font-semibold">{person.fullName}</p><p className="mt-0.5 text-xs text-[#8f88a8]">{person.username} · {person.phone}</p><p className="mt-2 text-xs font-medium text-[#ff8bce]">{person.friendshipScore} điểm gắn kết</p></Link>
+              <Button asChild variant="ghost" size="icon"><Link href={`/chat/${person.id}`} aria-label={`Nhắn tin với ${person.fullName}`}><MessageCircle /></Link></Button>
               <Button variant="ghost" size="icon" className="opacity-70 sm:opacity-0 sm:group-hover:opacity-100" aria-label={`Hủy kết bạn với ${person.fullName}`} onClick={() => removeFriend(person)}><UserMinus /></Button>
             </Card>
           ))}

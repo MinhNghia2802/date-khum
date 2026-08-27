@@ -21,6 +21,8 @@ export default async function DashboardPage() {
     timeZone: "Asia/Ho_Chi_Minh",
   }).format(new Date());
   const upcomingCount = dates.filter((item) => item.status === "pending" || item.status === "upcoming" || item.status === "awaiting_review").length;
+  const completedCount = dates.filter((item) => item.status === "completed").length;
+  const achievementProgress = Math.min(100, completedCount * 20);
   const stats = [
     { href: "/dates?tab=upcoming", label: "Cuộc hẹn sắp tới", value: String(upcomingCount).padStart(2, "0"), detail: "Trong thời gian tới", icon: CalendarCheck2, color: "text-[#ff8bce]", bg: "bg-[#ff61bf]/10" },
     { href: "/friends", label: "Bạn bè", value: String(friends.length), detail: "Không giới hạn kết nối", icon: UsersRound, color: "text-violet-300", bg: "bg-violet-400/10" },
@@ -56,7 +58,6 @@ export default async function DashboardPage() {
         <Card className="overflow-hidden">
           <CardHeader>
             <div><h2 id="friendship-streaks-title" className="flex items-center gap-2 text-lg font-bold"><Flame className="size-5 text-amber-300" /> Chuỗi hẹn hò</h2><p className="mt-1 text-sm text-[#8f88a8]">Hoàn thành ít nhất một cuộc hẹn mỗi tuần để giữ lửa cùng nhau.</p></div>
-            <Badge variant="pink">Top 5</Badge>
           </CardHeader>
           <CardContent>
             {friendshipStreaks.length > 0 ? <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">{friendshipStreaks.map((streak, index) => <div key={streak.friend.id} className="flex h-full items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3"><span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-amber-300/10 text-xs font-bold text-amber-200">{index + 1}</span><Avatar name={streak.friend.fullName} src={streak.friend.avatarUrl} className="size-9" /><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{streak.friend.fullName}</p><p className="mt-1 flex items-center gap-1 text-xs font-semibold text-amber-200"><Flame className="size-3.5" /> {streak.currentStreak} tuần</p></div></div>)}</div> : <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-amber-300/20 bg-amber-300/[0.035] px-4 py-7 text-center"><Flame className="size-7 text-amber-300" /><p className="mt-3 text-sm font-semibold">Chưa có chuỗi hẹn hò nào</p><p className="mt-1 text-xs text-[#8f88a8]">Tạo một cuộc hẹn và hoàn thành cùng bạn bè để bắt đầu giữ lửa.</p><Button asChild size="sm" className="mt-4"><Link href="/dates/create"><CalendarPlus /> Tạo cuộc hẹn</Link></Button></div>}
@@ -66,7 +67,7 @@ export default async function DashboardPage() {
 
       <section className="mt-8">
         <div className="mb-4 flex items-end justify-between">
-          <div><h2 className="text-lg font-bold sm:text-xl">Lịch hẹn sắp tới cùng các homies 🤘</h2><p className="mt-1 text-sm text-[#8f88a8]">Có chắc là đi được khum?</p></div>
+          <div><h2 className="text-lg font-bold sm:text-xl">Lịch hẹn sắp tới cùng hội bạn 🤘</h2><p className="mt-1 text-sm text-[#8f88a8]">Có chắc là đi được khum?</p></div>
           <Button variant="ghost" asChild><Link href="/dates">Xem tất cả <ArrowRight /></Link></Button>
         </div>
         <div className="grid auto-rows-fr gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -96,14 +97,14 @@ export default async function DashboardPage() {
 
         <Card className="relative h-full overflow-hidden">
           <div className="absolute -right-10 -top-10 size-40 rounded-full bg-amber-300/[0.08] blur-3xl" />
-          <CardHeader><div><h2 className="text-lg font-bold">Huy hiệu gần nhất</h2><p className="mt-1 text-sm text-[#8f88a8]">Thêm 1 cuộc hẹn để mở khóa</p></div><Trophy className="size-5 text-amber-300" /></CardHeader>
+          <CardHeader><div><h2 className="text-lg font-bold">Huy hiệu gần nhất</h2><p className="mt-1 text-sm text-[#8f88a8]">{completedCount >= 5 ? "Bạn đã chinh phục cột mốc này" : `Còn ${5 - completedCount} cuộc hẹn để mở khóa`}</p></div><Trophy className="size-5 text-amber-300" /></CardHeader>
           <CardContent>
             <div className="flex items-center gap-4">
               <span className="flex size-16 shrink-0 items-center justify-center rounded-2xl border border-amber-300/20 bg-gradient-to-br from-amber-300/20 to-orange-400/5"><Crown className="size-8 text-amber-300" /></span>
               <div><p className="font-bold">Thánh đi quẩy</p><p className="mt-1 text-sm leading-5 text-[#8f88a8]">Hoàn thành 5 cuộc hẹn cùng hội bạn.</p></div>
             </div>
-            <div className="mt-5 h-2 overflow-hidden rounded-full bg-white/[0.07]"><div className="h-full w-4/5 rounded-full bg-gradient-to-r from-[#ff61bf] to-amber-300" /></div>
-            <div className="mt-2 flex justify-between text-xs text-[#8f88a8]"><span>4/5 cuộc hẹn</span><span>80%</span></div>
+            <div className="mt-5 h-2 overflow-hidden rounded-full bg-white/[0.07]"><div className="h-full rounded-full bg-gradient-to-r from-[#ff61bf] to-amber-300" style={{ width: `${achievementProgress}%` }} /></div>
+            <div className="mt-2 flex justify-between text-xs text-[#8f88a8]"><span>{completedCount}/5 cuộc hẹn</span><span>{achievementProgress}%</span></div>
           </CardContent>
         </Card>
       </section>

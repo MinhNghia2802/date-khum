@@ -10,6 +10,7 @@ import {
   Clock3,
   Home,
   LogOut,
+  MessageCircle,
   Plus,
   ReceiptText,
   Search,
@@ -24,6 +25,8 @@ import { createClient } from "@/lib/supabase/client";
 import type { Profile } from "@/types";
 import type { AppNotification } from "@/lib/data";
 import { useNotifications } from "@/hooks/use-notifications";
+import { useDirectUnreadTotal } from "@/hooks/use-realtime-direct-chat";
+import { useRealtimeDateStatus } from "@/hooks/use-realtime-date-status";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Logo } from "./logo";
@@ -33,10 +36,13 @@ const navigation = [
   { href: "/dashboard", label: "Tổng quan", icon: Home },
   { href: "/dates", label: "Cuộc hẹn", icon: CalendarDays },
   { href: "/friends", label: "Bạn bè", icon: UsersRound },
-  { href: "/debts", label: "Công nợ", icon: ReceiptText, disabled: !previewFeatures.debts },
+  { href: "/chat", label: "Trò chuyện", icon: MessageCircle },
+  { href: "/debts", label: "Sổ nợ", icon: ReceiptText, disabled: !previewFeatures.debts },
   { href: "/history", label: "Kỷ niệm", icon: Clock3, disabled: !previewFeatures.memories },
   { href: "/profile", label: "Cá nhân", icon: UserRound },
 ];
+
+const headerIconButtonClass = "relative box-border flex size-10 min-h-10 min-w-10 shrink-0 items-center justify-center rounded-full border border-white/[0.09] bg-white/[0.045] p-0 text-[#aaa3c3] outline-none transition-[background-color,border-color,color,box-shadow] duration-200 ease-out hover:border-[#ff61bf]/30 hover:bg-[#ff61bf]/[0.08] hover:text-[#f2ede3] hover:shadow-[0_0_18px_rgba(255,97,191,.12)] focus-visible:border-[#ff61bf]/50 focus-visible:ring-2 focus-visible:ring-[#ff61bf]/70 motion-reduce:transition-none";
 
 function isActive(pathname: string, href: string) {
   if (href === "/dashboard") return pathname === href;
@@ -47,6 +53,8 @@ export function AppShell({ children, currentUser, initialNotifications }: { chil
   const pathname = usePathname();
   const { notifications, markRead } = useNotifications(currentUser.id, initialNotifications);
   const unreadCount = notifications.filter((item) => item.unread).length;
+  const unreadChatCount = useDirectUnreadTotal(currentUser.id);
+  useRealtimeDateStatus(currentUser.id);
 
   async function handleLogout() {
     if (isSupabaseConfigured) {
@@ -84,6 +92,7 @@ export function AppShell({ children, currentUser, initialNotifications }: { chil
                 {active && <span className="absolute -left-3 h-6 w-1 rounded-r-full bg-[#ff61bf]" />}
                 <item.icon className="size-5" strokeWidth={active ? 2.3 : 1.8} />
                 {item.label}
+                {item.href === "/chat" && unreadChatCount > 0 && <span className="ml-auto flex min-w-5 items-center justify-center rounded-full bg-[#ff61bf] px-1.5 py-0.5 text-[10px] font-bold text-[#1c1540]">{unreadChatCount > 99 ? "99+" : unreadChatCount}</span>}
               </Link>
             );
           })}
@@ -118,15 +127,38 @@ export function AppShell({ children, currentUser, initialNotifications }: { chil
             </Button>
           </form>
           <div className="flex items-center gap-2">
+            <Link
+              href="/chat"
+              className={headerIconButtonClass}
+              aria-label={unreadChatCount ? `Trò chuyện, ${unreadChatCount} tin chưa đọc` : "Mở trò chuyện"}
+            >
+              <span className="flex size-5 items-center justify-center"><MessageCircle className="size-5" strokeWidth={1.8} /></span>
+              {unreadChatCount > 0 && (
+                <span className="absolute right-1 top-1 flex min-w-4 items-center justify-center rounded-full bg-[#ff61bf] px-1 text-[9px] font-bold leading-4 text-[#1c1540]">
+                  {unreadChatCount > 9 ? "9+" : unreadChatCount}
+                </span>
+              )}
+            </Link>
             <DropdownMenu.Root modal={false}>
               <DropdownMenu.Trigger asChild>
-                <button className="relative flex size-10 items-center justify-center rounded-xl text-[#aaa3c3] hover:bg-white/[0.06] hover:text-[#f2ede3]" aria-label="Mở thông báo">
-                  <Bell className="size-5" />
-                  {unreadCount > 0 && <span className="absolute right-2 top-2 size-2 rounded-full border-2 border-[#1c1540] bg-[#ff61bf]" />}
+                <button
+                  type="button"
+                  className={headerIconButtonClass}
+                  aria-label="Mở thông báo"
+                >
+                  <span className="flex size-5 items-center justify-center"><Bell className="size-5" strokeWidth={1.8} /></span>
+                  {unreadCount > 0 && (
+                    <span className="absolute right-1.5 top-1.5 size-2 rounded-full border-2 border-[#1c1540] bg-[#ff61bf]" />
+                  )}
                 </button>
               </DropdownMenu.Trigger>
               <DropdownMenu.Portal>
-                <DropdownMenu.Content align="end" sideOffset={8} className="glass z-50 w-[min(360px,calc(100vw-24px))] rounded-2xl p-2 shadow-2xl">
+                <DropdownMenu.Content
+                  align="end"
+                  sideOffset={8}
+                  onCloseAutoFocus={(e) => e.preventDefault()}
+                  className="glass z-50 w-[min(360px,calc(100vw-24px))] rounded-2xl p-2 shadow-2xl"
+                >
                   <div className="flex items-center justify-between px-3 py-2"><p className="font-semibold">Thông báo</p><span className="text-xs text-[#ff8bce]">{unreadCount} tin mới</span></div>
                   {notifications.map((item) => (
                     <DropdownMenu.Item key={item.id} asChild onSelect={() => void markRead(item.id)}><Link href={item.href} className="flex cursor-pointer gap-3 rounded-xl px-3 py-3 outline-none hover:bg-white/[0.06]">
@@ -140,14 +172,19 @@ export function AppShell({ children, currentUser, initialNotifications }: { chil
 
             <DropdownMenu.Root modal={false}>
               <DropdownMenu.Trigger asChild>
-                <button className="flex items-center gap-2 rounded-xl p-1.5 hover:bg-white/[0.06]" aria-label="Mở menu cá nhân">
-                  <Avatar name={currentUser.fullName} src={currentUser.avatarUrl} className="size-8" />
+                <button type="button" className="flex h-10 items-center gap-2 rounded-full p-0 outline-none transition-[background-color] duration-200 ease-out hover:bg-white/[0.06] focus-visible:ring-2 focus-visible:ring-[#ff61bf]/70 sm:pr-2 motion-reduce:transition-none" aria-label="Mở menu cá nhân">
+                  <Avatar name={currentUser.fullName} src={currentUser.avatarUrl} className="size-10" />
                   <span className="hidden text-left sm:block"><span className="block text-xs font-semibold">{currentUser.fullName}</span><span className="block text-[11px] text-[#8f88a8]">{currentUser.username}</span></span>
                   <ChevronDown className="hidden size-4 text-[#77708f] sm:block" />
                 </button>
               </DropdownMenu.Trigger>
               <DropdownMenu.Portal>
-                <DropdownMenu.Content align="end" sideOffset={8} className="glass z-50 w-52 rounded-xl p-1.5 shadow-2xl">
+                <DropdownMenu.Content
+                  align="end"
+                  sideOffset={8}
+                  onCloseAutoFocus={(e) => e.preventDefault()}
+                  className="glass z-50 w-52 rounded-xl p-1.5 shadow-2xl"
+                >
                   <DropdownMenu.Item asChild><Link href="/settings" className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm outline-none hover:bg-white/[0.06]"><Settings /> Cài đặt tài khoản</Link></DropdownMenu.Item>
                   <DropdownMenu.Separator className="my-1 border-t border-white/[0.08]" />
                   <DropdownMenu.Item onSelect={() => void handleLogout()} className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm text-red-300 outline-none hover:bg-red-400/10"><LogOut /> Đăng xuất</DropdownMenu.Item>
@@ -160,7 +197,7 @@ export function AppShell({ children, currentUser, initialNotifications }: { chil
         <main className="mx-auto w-full max-w-[1480px] px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-10 lg:pt-8">{children}</main>
       </div>
 
-      <nav className="glass fixed inset-x-3 bottom-3 z-40 grid h-16 grid-cols-6 rounded-2xl px-1 lg:hidden" aria-label="Điều hướng di động">
+      <nav className="glass fixed inset-x-3 bottom-3 z-40 grid h-16 grid-cols-7 rounded-2xl px-1 lg:hidden" aria-label="Điều hướng di động">
         {navigation.map((item) => {
           const active = isActive(pathname, item.href);
           if (item.disabled) return (
@@ -170,8 +207,8 @@ export function AppShell({ children, currentUser, initialNotifications }: { chil
             </div>
           );
           return (
-            <Link key={item.href} href={item.href} className={cn("flex flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-medium", active ? "text-[#ff8bce]" : "text-[#8f88a8]")}>
-              <item.icon className="size-5" strokeWidth={active ? 2.4 : 1.8} />
+            <Link key={item.href} href={item.href} className={cn("relative flex flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-medium", active ? "text-[#ff8bce]" : "text-[#8f88a8]")}>
+              <span className="relative"><item.icon className="size-5" strokeWidth={active ? 2.4 : 1.8} />{item.href === "/chat" && unreadChatCount > 0 && <span className="absolute -right-2 -top-1 flex min-w-4 items-center justify-center rounded-full bg-[#ff61bf] px-1 text-[9px] font-bold leading-4 text-[#1c1540]">{unreadChatCount > 9 ? "9+" : unreadChatCount}</span>}</span>
               {item.label}
             </Link>
           );

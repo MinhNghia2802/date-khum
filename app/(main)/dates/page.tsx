@@ -4,6 +4,7 @@ import { PageHeading } from "@/components/common/page-heading";
 import { DateCard } from "@/components/dates/date-card";
 import { Button } from "@/components/ui/button";
 import { getDatePlans } from "@/lib/data";
+import type { DateStatus } from "@/types";
 
 export const metadata = { title: "Cuộc hẹn" };
 
@@ -14,11 +15,25 @@ const tabs = [
   { value: "completed", label: "Đã hoàn thành" },
 ] as const;
 
+const statusPriority: Record<DateStatus, number> = {
+  pending: 0,
+  upcoming: 1,
+  awaiting_review: 2,
+  completed: 3,
+  cancelled: 4,
+};
+
 export default async function DatesPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const requestedTab = (await searchParams).tab;
   const activeTab = tabs.some((tab) => tab.value === requestedTab) ? requestedTab : "all";
   const dates = await getDatePlans();
-  const visibleDates = activeTab === "all" ? dates : dates.filter((plan) => plan.status === activeTab);
+  const visibleDates = (activeTab === "all" ? dates : dates.filter((plan) => plan.status === activeTab)).toSorted((first, second) => {
+    const statusOrder = statusPriority[first.status] - statusPriority[second.status];
+    if (statusOrder !== 0) return statusOrder;
+    const firstTime = new Date(first.startsAt).getTime();
+    const secondTime = new Date(second.startsAt).getTime();
+    return first.status === "pending" || first.status === "upcoming" || first.status === "awaiting_review" ? firstTime - secondTime : secondTime - firstTime;
+  });
   return (
     <div className="animate-float-in">
       <PageHeading title="Cuộc hẹn của tụi mình" description="Theo dõi lời mời, kế hoạch sắp tới và những kỷ niệm đã cùng nhau tạo nên." action={<Button asChild><Link href="/dates/create"><CalendarPlus /> Tạo cuộc hẹn</Link></Button>} />

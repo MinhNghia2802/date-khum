@@ -13,7 +13,7 @@
 | **Quy mô ban đầu** | Dưới 20 người dùng |
 | **Ngôn ngữ UI** | Chỉ tiếng Việt |
 | **Nền tảng** | Web (chỉ web, không có kế hoạch mobile app) |
-| **Mục đích** | Kết bạn, tìm kiếm bạn bè, đặt lịch hẹn đi chơi cùng nhau và quản lý hoạt động nhóm |
+| **Mục đích** | Kết bạn, tìm kiếm bạn bè, trò chuyện trực tiếp 1-1 (Messenger / Locket style), đặt lịch hẹn đi chơi cùng nhau và quản lý hoạt động nhóm |
 
 ---
 
@@ -161,20 +161,21 @@ Phiên bản đầu chỉ hỗ trợ thanh toán **toàn bộ một khoản nợ
 | Hạng mục | Chi tiết |
 |----------|----------|
 | **Người tham gia tối đa** | Không giới hạn (miễn là đã kết bạn với người tạo) |
-| **Thời gian** | Cho phép chọn khoảng thời gian: ngày bắt đầu → ngày kết thúc (hỗ trợ hẹn nhiều ngày) |
+| **Thời gian** | Chọn 01 ngày cụ thể diễn ra cuộc hẹn (loại bỏ chọn giờ bắt đầu/kết thúc và không chọn ngày kết thúc) |
 | **Số hoạt động tối đa** | Không giới hạn |
 
 ### Thông tin cuộc hẹn
 1. **Tiêu đề cuộc hẹn**
-2. **Thời gian**: Ngày bắt đầu → Ngày kết thúc, Giờ hẹn
+2. **Ngày hẹn**: Chọn ngày diễn ra cuộc hẹn (`starts_at` đại diện cho ngày hẹn)
 3. **Người tham gia**: Chọn từ danh sách bạn bè
-4. **Danh sách hoạt động** (không giới hạn số lượng, tích hợp bình chọn & Google Maps)
+4. **Danh sách hoạt động** (không giới hạn số lượng, mỗi hoạt động có thể có giờ bắt đầu tùy chọn, tích hợp bình chọn & Google Maps)
 5. **Dress code** (tùy chọn, tối đa 3 màu)
 
 ### Mỗi hoạt động gồm
 | Trường | Bắt buộc? |
 |--------|-----------|
 | Tên hoạt động | ✅ Bắt buộc |
+| Giờ hoạt động (`startTime`) | Tùy chọn (ví dụ: `19:00`) |
 | Địa điểm | Tùy chọn (Tích hợp Google Maps) |
 | Link tham khảo | Tùy chọn, **tối đa 1 link** |
 | Thứ tự hoạt động | ✅ Có thể sắp xếp |
@@ -199,6 +200,29 @@ Phiên bản đầu chỉ hỗ trợ thanh toán **toàn bộ một khoản nợ
 | 🫘 | Be (Beige) |
 | 🫐 | Navy (Xanh navy) |
 
+### Chỉnh sửa cuộc hẹn (Edit Date)
+
+* **Quyền hạn truy cập & thực hiện:** Chỉ duy nhất người tạo cuộc hẹn (`creator_id`) mới có quyền chỉnh sửa thông tin cuộc hẹn. Người tham gia thông thường chỉ có quyền xem, phản hồi lời mời và bình chọn hoạt động.
+* **Trạng thái cho phép chỉnh sửa:**
+  * Chỉ cho phép chỉnh sửa khi cuộc hẹn đang ở trạng thái **`Pending`** (Chờ xác nhận) hoặc **`Upcoming`** (Sắp diễn ra - khi chưa kết thúc ngày hẹn).
+  * Khóa chỉnh sửa tuyệt đối (Read-only) khi cuộc hẹn đã chuyển sang `AwaitingReview` (đã qua ngày hẹn), `Completed` (đã hoàn thành) hoặc `Cancelled` (đã hủy).
+* **Phạm vi thông tin được phép chỉnh sửa:**
+  * **Tiêu đề cuộc hẹn (`title`):** Bắt buộc, 1–100 ký tự.
+  * **Mô tả (`description`):** Tùy chọn, tối đa 500 ký tự.
+  * **Ngày hẹn (`starts_at`):** Cho phép thay đổi ngày diễn ra cuộc hẹn. Hệ thống tự động đánh giá lại trạng thái cuộc hẹn sau khi dời ngày.
+  * **Trang phục (Dress Code):** Tùy chọn, chọn tối đa 3 màu từ 13 màu chuẩn.
+  * **Danh sách hoạt động (`activities`):** Cho phép thêm mới, chỉnh sửa tên/giờ hoạt động/địa điểm (Google Maps)/link tham khảo, xóa bớt, sắp xếp lại thứ tự. Hoạt động giữ nguyên ID sẽ giữ nguyên số lượt bình chọn (`activity_votes`); hoạt động bị xóa sẽ tự động xóa các vote liên quan.
+  * **Thành viên tham gia (`participants`):** Cho phép mời thêm bạn bè (thành viên mới thêm vào có trạng thái ban đầu là `pending`). Chỉ cho phép xóa bớt người đang ở trạng thái `pending` hoặc `declined`, không tự ý xóa người đã `accepted`. Người tạo (`creator_id`) luôn là thành viên cố định.
+* **Bảo toàn dữ liệu & Phản hồi:** Chỉnh sửa cuộc hẹn KHÔNG làm reset trạng thái `accepted` của những thành viên đã đồng ý trước đó. Cập nhật `updated_at = now()`.
+* **Thông báo hệ thống (Notifications):** Gửi thông báo in-app/realtime cho toàn bộ thành viên trong cuộc hẹn khi có cập nhật; gửi thông báo mời tham gia mới cho thành viên vừa được thêm vào.
+
+### Nút "Quản lý cuộc hẹn" trên Màn Chi Tiết (`/dates/[id]`)
+
+Dành riêng cho người tạo cuộc hẹn (`creator_id`), hiển thị dạng **Dropdown Menu** điều phối các hành động quản trị:
+1. **Chỉnh sửa cuộc hẹn:** Mở form/modal chỉnh sửa cuộc hẹn (chỉ khả dụng khi cuộc hẹn đang ở trạng thái `Pending` hoặc `Upcoming`).
+2. **Đánh dấu hoàn thành cuộc hẹn:** Xác nhận hoàn thành cuộc hẹn (khả dụng khi đang `Upcoming` để hoàn thành sớm hoặc `AwaitingReview`) $\rightarrow$ Kích hoạt cộng 1 điểm bạn bè cho các cặp bạn bè tham gia.
+3. **Hủy cuộc hẹn:** Mở popup nhập lý do hủy bắt buộc 1–300 ký tự $\rightarrow$ Chuyển trạng thái sang `Cancelled`.
+
 ---
 
 ## V. TRẠNG THÁI & VÒNG ĐỜI CUỘC HẸN
@@ -208,11 +232,11 @@ Phiên bản đầu chỉ hỗ trợ thanh toán **toàn bộ một khoản nợ
 ```mermaid
 stateDiagram-v2
     [*] --> Pending : Tạo cuộc hẹn
-    Pending --> Upcoming : Đủ người xác nhận tham gia và chưa đến giờ bắt đầu
+    Pending --> Upcoming : Đủ người xác nhận tham gia và chưa qua ngày hẹn
     Pending --> Cancelled : Không còn đủ người tham gia / hủy có lý do
     Upcoming --> Completed : Người tạo xác nhận hoàn thành sớm
-    Upcoming --> AwaitingReview : Vượt qua thời điểm bắt đầu
-    Pending --> AwaitingReview : Vượt qua thời điểm bắt đầu
+    Upcoming --> AwaitingReview : Đã qua ngày hẹn (hết ngày)
+    Pending --> AwaitingReview : Đã qua ngày hẹn (hết ngày)
     AwaitingReview --> Completed : Người tạo xác nhận hoàn thành
     AwaitingReview --> Cancelled : Người tạo xác nhận không hoàn thành
     Cancelled --> [*]
@@ -222,19 +246,19 @@ stateDiagram-v2
 | Trạng thái | Mô tả |
 |------------|--------|
 | **Pending — Chờ xác nhận** | Trạng thái ngay sau khi khởi tạo; chờ phản hồi của người được mời hoặc chờ đủ điều kiện tối thiểu để diễn ra. |
-| **Upcoming — Sắp diễn ra** | Chỉ được gán khi thời điểm hiện tại chưa đến `starts_at` và có ít nhất 02 người xác nhận tham gia; với cuộc hẹn từ 3 người trở lên, 02 người xác nhận là mức tối thiểu, không bắt buộc 100% đồng ý. Người từ chối không làm hủy nếu vẫn còn ít nhất 02 người xác nhận. Tại trạng thái này, người tạo có quyền xác nhận hoàn thành sớm cuộc hẹn (`Completed`) trước thời hạn hoặc hủy cuộc hẹn (`Cancelled`). |
-| **AwaitingReview — Chờ đánh giá** | Tự động gán khi thời điểm hiện tại đã vượt qua `starts_at` **VÀ có ít nhất 02 người xác nhận tham gia (`accepted`)**. |
-| **Completed — Hoàn thành** | Người tạo xác nhận cuộc hẹn đã hoàn thành; cho phép chuyển từ `Upcoming` (xác nhận hoàn thành sớm trước thời hạn khi cuộc hẹn diễn ra sớm hơn dự kiến) hoặc chuyển từ `AwaitingReview` (xác nhận hoàn thành sau khi đến/vượt qua giờ hẹn). |
+| **Upcoming — Sắp diễn ra** | Chỉ được gán khi thời điểm hiện tại chưa kết thúc ngày hẹn (`starts_at` tính đến hết 23:59:59 của ngày hẹn) và có ít nhất 02 người xác nhận tham gia; với cuộc hẹn từ 3 người trở lên, 02 người xác nhận là mức tối thiểu, không bắt buộc 100% đồng ý. Người từ chối không làm hủy nếu vẫn còn ít nhất 02 người xác nhận. Tại trạng thái này, người tạo có quyền xác nhận hoàn thành sớm cuộc hẹn (`Completed`) trước/trong ngày hoặc hủy cuộc hẹn (`Cancelled`). |
+| **AwaitingReview — Chờ đánh giá** | Tự động gán khi thời điểm hiện tại đã vượt qua ngày hẹn (sau 23:59:59 của ngày hẹn theo `Asia/Ho_Chi_Minh`) **VÀ có ít nhất 02 người xác nhận tham gia (`accepted`)**. |
+| **Completed — Hoàn thành** | Người tạo xác nhận cuộc hẹn đã hoàn thành; cho phép chuyển từ `Upcoming` (xác nhận hoàn thành trong ngày hoặc sớm hơn) hoặc chuyển từ `AwaitingReview` (xác nhận hoàn thành sau khi qua ngày hẹn). |
 | **Cancelled — Đã hủy** | Hủy do không đủ người tham gia hoặc người tạo xác nhận không hoàn thành. Hủy thủ công do người dùng bấm bắt buộc nhập lý do 1–300 ký tự; Hủy tự động bởi hệ thống được gán string lý do mặc định chuẩn của hệ thống. |
 
 ### Quy tắc quyết định trạng thái
 
 * `confirmed_count` là số người có `response = accepted`. **Người tạo cuộc hẹn LUÔN LUÔN mặc định là 1 thành viên tham gia với `response = accepted` ban đầu.**
 * Nếu chỉ có 01 người được mời và người đó từ chối, hoặc tất cả người được mời từ chối, trạng thái chuyển `Cancelled`.
-* Nếu qua thời điểm `starts_at` mà số người xác nhận `accepted < 2` (ví dụ chỉ có người tạo), hệ thống tự động chuyển sang `Cancelled` với lý do hệ thống: `"Hệ thống tự động hủy do không đủ số lượng người xác nhận tham gia trước giờ hẹn"`.
-* Nếu còn ít nhất 02 người xác nhận tham gia và chưa đến `starts_at`, trạng thái chuyển `Upcoming`, kể cả khi có người từ chối. Với 3 người trở lên, không yêu cầu tất cả phải đồng ý.
-* Người tạo cuộc hẹn có quyền xác nhận hoàn thành (`Completed`) ngay từ trạng thái `Upcoming` (hoàn thành sớm trước thời điểm `starts_at` nếu cuộc hẹn diễn ra sớm hơn dự kiến) hoặc từ trạng thái `AwaitingReview` (sau khi vượt qua `starts_at`).
-* Khi nhiều điều kiện cùng xuất hiện, ưu tiên theo thứ tự: `Cancelled` do không còn người hợp lệ / thiếu số lượng khi quá giờ → `AwaitingReview` do quá giờ và đủ $\ge 2$ người → `Upcoming` đủ tối thiểu 02 người → giữ `Pending`.
+* Nếu qua hết ngày hẹn (`starts_at` sau 23:59:59) mà số người xác nhận `accepted < 2` (ví dụ chỉ có người tạo), hệ thống tự động chuyển sang `Cancelled` với lý do hệ thống: `"Hệ thống tự động hủy do không đủ số lượng người xác nhận tham gia trong ngày hẹn"`.
+* Nếu còn ít nhất 02 người xác nhận tham gia và chưa qua ngày hẹn, trạng thái chuyển `Upcoming`, kể cả khi có người từ chối. Với 3 người trở lên, không yêu cầu tất cả phải đồng ý.
+* Người tạo cuộc hẹn có quyền xác nhận hoàn thành (`Completed`) ngay từ trạng thái `Upcoming` (hoàn thành sớm hoặc trong ngày hẹn) hoặc từ trạng thái `AwaitingReview` (sau khi đã qua ngày hẹn).
+* Khi nhiều điều kiện cùng xuất hiện, ưu tiên theo thứ tự: `Cancelled` do không còn người hợp lệ / thiếu số lượng khi quá ngày hẹn → `AwaitingReview` do qua ngày hẹn và đủ $\ge 2$ người → `Upcoming` đủ tối thiểu 02 người → giữ `Pending`.
 * Lý do hủy phải được lưu cùng bản ghi thay đổi trạng thái. Phân biệt rõ lý do gõ từ UI (1–300 ký tự) khi hủy thủ công và lý do hệ thống gán tự động khi auto-cancel.
 
 ---
@@ -312,12 +336,73 @@ Nguồn chân lý vẫn là các cuộc hẹn `Completed` và danh sách partici
 
 ---
 
-## VII. THÔNG BÁO (NOTIFICATION) & CHAT
+## VII. HỆ THỐNG TRÒ CHUYỆN (DIRECT CHAT - MESSENGER / LOCKET STYLE) & THÔNG BÁO
 
-| Hạng mục | Chi tiết |
-|----------|----------|
-| **Thông báo** | In-app notification cho tất cả sự kiện (lời mời, hủy date, hoàn thành, nhắc giờ,...) |
-| **Chat nhóm** | Kênh chat riêng biệt trong từng cuộc hẹn để các thành viên trao đổi trực tiếp |
+### 1. 💬 Màn Hình Trò Chuyện Độc Lập (`/chat` & `/chat/[friendId]`)
+
+Tính năng Trò chuyện được **tách biệt hoàn toàn thành một module độc lập**, mang phong cách tương tác nhanh và gần gũi của **Messenger** kết hợp trải nghiệm chia sẻ hình ảnh thân mật kiểu **Locket**.
+
+> ⚠️ **Quy tắc cốt lõi:** Cuộc hẹn (`/dates/[id]`) **KHÔNG CÒN** gắn với tính năng Trò chuyện và không còn chứa tab/block Trò chuyện. Màn chi tiết cuộc hẹn chỉ tập trung vào Tổng quan, Hoạt động & Bình chọn, Chia bill (Gemini OCR) và Album ảnh kỷ niệm.
+
+```mermaid
+flowchart LR
+    A[Màn hình Trò chuyện /chat] --> B[Danh sách Hội thoại bạn bè]
+    A --> C[Khung Chat 1-1 với bạn bè]
+    D[Màn Chi tiết bạn bè /friends/id] -- Nút Nhắn tin --> C
+    E[Màn Danh sách bạn bè /friends] -- Nút Nhắn tin --> C
+```
+
+#### a. Cấu trúc Giao diện (Messenger / Locket Layout)
+* **Tuyến đường (Routes):**
+  * `/chat`: Màn hình trò chuyện trung tâm.
+  * `/chat/[friendId]`: Cửa sổ trò chuyện trực tiếp 1-1 với bạn bè có ID tương ứng.
+* **Bố cục Desktop:**
+  * **Cột trái (Danh sách hội thoại):** Chiếm ~320px–380px. Hiển thị ô tìm kiếm nhanh bạn bè, danh sách bạn bè đã kết bạn (`friendships.status = accepted`), avatar, tên, username, trích đoạn tin nhắn mới nhất (`last_message`), thời gian gửi và huy hiệu số tin chưa đọc (Unread badge).
+  * **Cột phải (Cửa sổ chat 1-1):** Header hiển thị avatar, tên người bạn, username và nút truy cập nhanh trang cá nhân bạn bè (`/friends/[friendId]`). Khung hiển thị luồng tin nhắn cuộn mượt mà; thanh công cụ soạn tin nhắn ở đáy hỗ trợ nhập văn bản, chọn emoji và gửi ảnh đính kèm (Locket-style photo).
+* **Bố cục Mobile:**
+  * Tại `/chat`: Hiển thị danh sách các cuộc hội thoại bạn bè toàn màn hình.
+  * Khi bấm vào một người bạn: Chuyển sang `/chat/[friendId]` hiển thị khung chat 1-1 kèm nút quay lại (Back button) danh sách hội thoại.
+
+#### b. Phân quyền & Bảo mật RLS (Row Level Security)
+* **Điều kiện nhắn tin:** Chỉ **hai tài khoản đang là bạn bè hợp lệ** (`friendships.status = accepted`) mới được phép tạo hội thoại, đọc và gửi tin nhắn cho nhau.
+* **Chuẩn hóa cặp hội thoại (Canonical Identity):** Mỗi cặp bạn bè được định danh duy nhất theo cặp `user_low_id`–`user_high_id` (hoặc `conversation_id` duy nhất giữa 2 user) để tránh phân mảnh dữ liệu.
+* **Quyền riêng tư tuyệt đối:** Supabase RLS chặn hoàn toàn mọi user thứ ba truy cập hoặc lắng nghe channel realtime của cuộc trò chuyện không thuộc về họ.
+* **Khi Hủy kết bạn (Unfriend):**
+  * Cuộc hội thoại tự động chuyển sang chế độ **Chỉ đọc (Read-only)** để lưu giữ kỷ niệm lịch sử.
+  * Khóa ô nhập tin nhắn và hiển thị thông báo: *"Hai bạn hiện không còn là bạn bè. Hãy kết bạn lại để tiếp tục trò chuyện."*
+
+#### c. Định dạng & Loại tin nhắn
+* **Tin nhắn văn bản (Text):** Độ dài từ **1 đến 1.000 ký tự**; tự động cắt khoảng trắng thừa đầu/cuối (`trim()`), không cho phép gửi tin nhắn rỗng.
+* **Gửi ảnh trực tiếp (Locket / Photo Sharing):**
+  * Cho phép người dùng gửi ảnh nhanh trong lúc trò chuyện (khoảnh khắc thường ngày, ảnh đồ ăn, ảnh check-in...).
+  * Dung lượng ảnh tối đa: **5MB**, định dạng: `JPG`, `PNG`, `WebP`.
+  * Upload an toàn qua Supabase Storage bucket `chat-attachments`.
+* **Tính bất biến (Immutability):** Không hỗ trợ chỉnh sửa nội dung tin nhắn sau khi gửi để bảo đảm tính minh bạch.
+* **Mốc thời gian hiển thị thông minh:** Gom nhóm tin nhắn theo ngày (*Hôm nay, Hôm qua, dd/MM/yyyy*); hiển thị giờ gửi chi tiết (*HH:mm*) theo múi giờ `Asia/Ho_Chi_Minh`.
+
+#### d. Quản lý trạng thái Đã đọc / Chưa đọc (Read Receipts & Unread Badges)
+* **Lưu vết mốc đọc:** Bảng dữ liệu lưu trường `last_read_at` của từng người dùng trong cuộc hội thoại.
+* **Tự động đánh dấu đã đọc:** Khi người dùng mở cửa sổ chat 1-1 với một người bạn, hệ thống tự động cập nhật `last_read_at = now()`.
+* **Công thức đếm tin chưa đọc (Unread Count):**
+  $$\text{unread\_count} = \text{Count}(\text{messages}) \text{ thỏa mãn: } \text{conversation\_id} = \text{target\_conv} \land \text{created\_at} > \text{last\_read\_at} \land \text{sender\_id} \neq \text{auth.uid()}$$
+* **Hiển thị Badge số tin chưa đọc:**
+  * Hiển thị chấm hồng / số đếm trên từng item bạn bè trong danh sách `/chat`.
+  * Hiển thị tổng số tin chưa đọc (`total_unread_chat`) trên thanh điều hướng Header/Sidebar (icon `MessageCircle`).
+
+#### e. Realtime & Trải nghiệm tương tác (UX)
+* **Đồng bộ thời gian thực (Supabase Realtime):** Lắng nghe sự kiện `INSERT` trên bảng tin nhắn realtime; cập nhật tức thì cả nội dung chat lẫn vị trí hội thoại lên đầu danh sách.
+* **Chống trùng lặp (Deduplication):** Client kiểm tra `id` tin nhắn trước khi append vào state để tránh duplicate giữa optimistic state và broadcast response.
+* **Tự động cuộn:** Tự động cuộn xuống cuối màn hình khi có tin nhắn mới hoặc khi vừa mở khung chat.
+* **Phím tắt nhập liệu:** Nhấn `Enter` để gửi tin nhắn, `Shift + Enter` để xuống dòng.
+
+---
+
+### 2. 🔔 Hệ Thống Thông Báo (Notifications)
+
+* **Thông báo sự kiện cuộc hẹn:** Lời mời tham gia cuộc hẹn mới, thành viên phản hồi lời mời, cập nhật thời gian/địa điểm, hủy cuộc hẹn, hoàn thành cuộc hẹn, nhắc nhở trước giờ hẹn.
+* **Thông báo bạn bè:** Lời mời kết bạn mới, lời mời được chấp nhận.
+* **Thông báo công nợ:** Hóa đơn mới phát sinh công nợ, người nợ báo đã chuyển khoản, chủ nợ xác nhận đã nhận tiền, chủ nợ từ chối kèm lý do.
+* **Kênh truyền tải:** Thông báo in-app realtime (Supabase Realtime) + Toast notification tức thời.
 
 ---
 
@@ -392,9 +477,11 @@ Nguồn chân lý vẫn là các cuộc hẹn `Completed` và danh sách partici
 
 ## IX. LỊCH SỬ & HIỂN THỊ
 
-- **Trang lịch sử**: Bộ lọc trạng thái (thành công/thất bại/hủy), thời gian, người tham gia, thống kê tổng quan và truy cập album kỷ niệm cũ.
-- **Trang chi tiết bạn bè**: Thông tin quan hệ, thống kê và danh sách cuộc hẹn chung, điểm/chuỗi theo cặp, danh sách công nợ hai chiều, QR thanh toán và luồng báo–xác nhận thanh toán có audit.
+- **Trang Trò chuyện (`/chat` & `/chat/[friendId]`)**: Trung tâm nhắn tin 1-1 trực tiếp phong cách Messenger / Locket giữa các bạn bè, xem lịch sử tin nhắn, gửi ảnh khoảnh khắc và quản lý danh sách hội thoại kèm unread badge.
+- **Trang chi tiết bạn bè (`/friends/[profileId]`)**: Thông tin quan hệ, thống kê và danh sách cuộc hẹn chung, điểm/chuỗi theo cặp, danh sách công nợ hai chiều, QR thanh toán, luồng báo–xác nhận thanh toán có audit và nút shortcut mở phòng chat 1-1 với bạn đó.
+- **Trang lịch sử (`/history`)**: Bộ lọc trạng thái (thành công/thất bại/hủy), thời gian, người tham gia, thống kê tổng quan và truy cập album kỷ niệm cũ.
 - **Trang chính (Dashboard)**: Cuộc hẹn sắp tới, lời mời chờ, điểm bạn bè, quick create, huy hiệu đạt được và block top 5 chuỗi hẹn hò theo từng cặp bạn bè.
+- **Trang chi tiết cuộc hẹn (`/dates/[id]`)**: Hiển thị tổng quan lịch trình, dress code, thành viên tham gia, danh sách hoạt động kèm bình chọn, quản lý chia bill & hóa đơn OCR, và album ảnh kỷ niệm (hoàn toàn không chứa chat).
 
 ---
 
@@ -420,7 +507,7 @@ Nguồn chân lý vẫn là các cuộc hẹn `Completed` và danh sách partici
 | **Framework** | **Next.js 15** (App Router) |
 | **UI Library** | **Tailwind CSS v4 + Shadcn/ui** |
 | **State** | **Zustand** |
-| **Backend & DB** | **Supabase** (Auth, Database, Realtime Chat/Notification, Storage lưu ảnh/hoá đơn) |
+| **Backend & DB** | **Supabase** (Auth, Database, Realtime Direct Chat 1-1 / Notification, Storage lưu ảnh đại diện, hoá đơn, ảnh kỷ niệm & ảnh đính kèm chat: `avatars`, `receipts`, `date-photos`, `chat-attachments`) |
 | **AI Integration** | **Gemini API** (google-genai / Gemini 2.5 Flash OCR hoá đơn) |
 | **Deployment** | **Vercel** |
 

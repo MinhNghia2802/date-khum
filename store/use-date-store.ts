@@ -8,7 +8,6 @@ type DateDraft = {
   title: string;
   description: string;
   startsAt: string;
-  endsAt: string;
   participantIds: string[];
   dressCode: string[];
   activities: DateActivity[];
@@ -28,7 +27,6 @@ const initialDraft: DateDraft = {
   title: "",
   description: "",
   startsAt: "",
-  endsAt: "",
   participantIds: [],
   dressCode: [],
   activities: [],

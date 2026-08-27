@@ -5,14 +5,23 @@ import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { DateCard } from "@/components/dates/date-card";
-import { getCurrentProfile, getDatePlans, getFriendsData, getProfilePhotos } from "@/lib/data";
+import { getCurrentProfile, getDatePlans, getFriendsData, getFriendshipStreaks, getProfilePhotos } from "@/lib/data";
 
 export const metadata = { title: "Trang cá nhân" };
 
 export default async function ProfilePage() {
-  const [profile, friendsData, dates, photos] = await Promise.all([getCurrentProfile(), getFriendsData(), getDatePlans(), getProfilePhotos()]);
+  const [profile, friendsData, dates, photos, streaks] = await Promise.all([getCurrentProfile(), getFriendsData(), getDatePlans(), getProfilePhotos(), getFriendshipStreaks()]);
   const upcomingDates = dates.filter((date) => date.status === "upcoming").slice(0, 2);
   const friendPreview = friendsData.friends.slice(0, 8);
+  const completedCount = dates.filter((date) => date.status === "completed").length;
+  const maxScore = Math.max(0, ...friendsData.friends.map((friend) => friend.friendshipScore ?? 0));
+  const maxStreak = Math.max(0, ...streaks.map((streak) => streak.currentStreak));
+  const achievements = [
+    { name: "Cạ cứng", detail: "Đạt 10 điểm cùng 1 người bạn", progress: Math.min(100, maxScore * 10), unlocked: maxScore >= 10, icon: Check, tone: "amber" },
+    { name: "Thánh đi quẩy", detail: "Hoàn thành 5 cuộc hẹn", progress: Math.min(100, completedCount * 20), unlocked: completedCount >= 5, icon: Crown, tone: "pink" },
+    { name: "Người giữ lửa", detail: "Duy trì chuỗi hẹn hò 3 tuần", progress: Math.min(100, Math.round(maxStreak / 3 * 100)), unlocked: maxStreak >= 3, icon: Flame, tone: "orange" },
+  ];
+  const unlockedCount = achievements.filter((item) => item.unlocked).length;
 
   return (
     <div className="animate-float-in space-y-6">
@@ -45,12 +54,8 @@ export default async function ProfilePage() {
         </Link>
 
         <Card className="h-full overflow-hidden">
-          <CardHeader><div><h2 className="flex items-center gap-2 text-lg font-bold"><Trophy className="size-5 text-amber-300" /> Huy hiệu đã mở khóa</h2><p className="mt-1 text-sm text-[#8f88a8]">Những thành tích gắn kết bạn đã đạt được cùng hội bạn.</p></div><Badge variant="pink">3 đã đạt</Badge></CardHeader>
-          <CardContent><div className="grid auto-rows-fr gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <div className="flex h-full items-center gap-3.5 rounded-xl border border-amber-300/20 bg-amber-300/[0.04] p-3.5"><span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-amber-300/10 text-amber-200 shadow-[0_0_16px_rgba(252,211,77,0.15)]"><Check className="size-5" /></span><div><p className="font-semibold">Cạ cứng</p><p className="text-xs text-[#8f88a8]">Đạt 10 điểm cùng 1 người bạn</p></div></div>
-            <div className="flex h-full items-center gap-3.5 rounded-xl border border-[#ff61bf]/20 bg-[#ff61bf]/[0.04] p-3.5"><span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#ff61bf]/10 text-[#ff8bce] shadow-[0_0_16px_rgba(255,97,191,0.15)]"><Crown className="size-5" /></span><div><p className="font-semibold">Thánh đi quẩy</p><p className="text-xs text-[#8f88a8]">Hoàn thành 5 cuộc hẹn</p></div></div>
-            <div className="flex h-full items-center gap-3.5 rounded-xl border border-orange-400/20 bg-orange-400/[0.04] p-3.5"><span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-orange-400/10 text-orange-300 shadow-[0_0_16px_rgba(251,146,60,0.15)]"><Flame className="size-5" /></span><div><p className="font-semibold">Người giữ lửa</p><p className="text-xs text-[#8f88a8]">Duy trì chuỗi hẹn hò 3 tuần</p></div></div>
-          </div></CardContent>
+          <CardHeader><div><h2 className="flex items-center gap-2 text-lg font-bold"><Trophy className="size-5 text-amber-300" /> Huy hiệu đã mở khóa</h2><p className="mt-1 text-sm text-[#8f88a8]">Những thành tích gắn kết bạn đã đạt được cùng hội bạn.</p></div><Badge variant="pink">{unlockedCount} đã đạt</Badge></CardHeader>
+          <CardContent><div className="grid auto-rows-fr gap-3 sm:grid-cols-2 lg:grid-cols-3">{achievements.map((achievement) => <div key={achievement.name} className={`flex h-full items-center gap-3.5 rounded-xl border border-white/[0.09] bg-white/[0.025] p-3.5 ${achievement.unlocked ? "opacity-100" : "opacity-60"}`}><span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#ff61bf]/10 text-[#ff8bce]"><achievement.icon className="size-5" /></span><div className="min-w-0 flex-1"><p className="font-semibold">{achievement.name}</p><p className="text-xs text-[#8f88a8]">{achievement.detail}</p><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.07]"><div className="h-full rounded-full bg-[#ff61bf]" style={{ width: `${achievement.progress}%` }} /></div><p className="mt-1 text-right text-[10px] text-[#8f88a8]">{achievement.progress}%</p></div></div>)}</div></CardContent>
         </Card>
 
         <section>

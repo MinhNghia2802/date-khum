@@ -135,6 +135,10 @@ select:focus-visible {
   animation: float-in 480ms ease-out both;
 }
 
+.animate-fade-in {
+  animation: float-in 200ms ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

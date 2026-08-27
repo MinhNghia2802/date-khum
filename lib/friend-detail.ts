@@ -23,7 +23,7 @@ export async function getFriendDetail(profileId: string, filter = "all", cursor?
   const commonIds = [...myMap.keys()].filter((id) => friendMap.has(id));
   let dates: Array<Record<string, unknown>> = [];
   if (commonIds.length) {
-    let query = supabase.from("dates").select("id,title,starts_at,status,creator_id,date_participants(profile_id,response)").in("id", commonIds).order("starts_at", { ascending: false }).limit(11);
+    let query = supabase.from("dates").select("id,title,starts_at,status,creator_id,date_participants(profile_id,response,profiles(id,full_name,username,avatar_url))").in("id", commonIds).order("starts_at", { ascending: false }).limit(11);
     if (filter !== "all") query = query.eq("status", filter);
     if (cursor) query = query.lt("starts_at", cursor);
     const { data } = await query;
@@ -36,6 +36,10 @@ export async function getFriendDetail(profileId: string, filter = "all", cursor?
     id: String(date.id), title: String(date.title), startsAt: String(date.starts_at), status: String(date.status) as DateStatus,
     creatorId: String(date.creator_id), currentResponse: myMap.get(String(date.id)) ?? "pending", friendResponse: friendMap.get(String(date.id)) ?? "pending",
     participantCount: Array.isArray(date.date_participants) ? date.date_participants.length : 0,
+    participants: (Array.isArray(date.date_participants) ? date.date_participants : []).map((participant) => {
+      const item = participant as Record<string, unknown>; const nested = Array.isArray(item.profiles) ? item.profiles[0] : item.profiles; const profile = nested as Record<string, unknown> | undefined;
+      return { id: String(item.profile_id), fullName: String(profile?.full_name ?? "Thành viên"), username: String(profile?.username ?? "@thanhvien"), avatarUrl: profile?.avatar_url ? String(profile.avatar_url) : undefined };
+    }),
   })) satisfies SharedDate[];
   const joined = relation.responded_at ?? new Date().toISOString();
   const vnDate = (value: string | Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value));

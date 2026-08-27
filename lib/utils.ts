@@ -15,9 +15,10 @@ export function formatCurrency(value: number) {
 
 export function formatDate(date: string | Date, withTime = false) {
   return new Intl.DateTimeFormat("vi-VN", {
-    weekday: "short",
+    timeZone: "Asia/Ho_Chi_Minh",
     day: "2-digit",
     month: "2-digit",
+    year: "numeric",
     ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}),
   }).format(new Date(date));
 }
