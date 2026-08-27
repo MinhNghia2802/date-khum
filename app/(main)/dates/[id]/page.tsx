@@ -1,11 +1,8 @@
 import { notFound } from "next/navigation";
 import { DateDetail } from "@/components/dates/date-detail";
-import { dates } from "@/lib/demo-data";
 import { getCurrentProfile, getDatePlan } from "@/lib/data";
 
-export function generateStaticParams() {
-  return dates.map((plan) => ({ id: plan.id }));
-}
+export const dynamic = "force-dynamic";
 
 export default async function DateDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

@@ -44,15 +44,33 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     setLoading(true);
     const supabase = createClient();
     const cleanPhone = normalizeVietnamPhone(phone);
-    const result = isRegister
-      ? await supabase.auth.signUp({ phone: cleanPhone, password, options: { data: { username: normalizeUsername(username), full_name: fullName } } })
+    let result = isRegister
+      ? await supabase.auth.signUp({ phone: cleanPhone, password, options: { data: { username: normalizeUsername(username), full_name: fullName.trim() } } })
       : await supabase.auth.signInWithPassword({ phone: cleanPhone, password });
+
+    let signedInExistingAccount = false;
+    if (isRegister && result.error?.code === "user_already_exists") {
+      const signInResult = await supabase.auth.signInWithPassword({ phone: cleanPhone, password });
+      if (!signInResult.error && signInResult.data.session) {
+        result = signInResult;
+        signedInExistingAccount = true;
+      }
+    } else if (isRegister && !result.error && !result.data.session) {
+      result = await supabase.auth.signInWithPassword({ phone: cleanPhone, password });
+    }
     setLoading(false);
     if (result.error) {
-      toast.error(isRegister ? "Chưa thể tạo tài khoản" : "Đăng nhập chưa thành công", { description: result.error.message });
+      const existingAccountMessage = isRegister && result.error.code === "invalid_credentials"
+        ? "Số điện thoại đã được đăng ký. Vui lòng dùng mật khẩu hiện tại để đăng nhập."
+        : result.error.message;
+      toast.error(isRegister ? "Chưa thể tạo hoặc đăng nhập tài khoản" : "Đăng nhập chưa thành công", { description: existingAccountMessage });
       return;
     }
-    toast.success(isRegister ? "Tạo tài khoản thành công!" : "Chào mừng bạn quay lại!");
+    if (!result.data.session) {
+      toast.error("Chưa thể bắt đầu phiên đăng nhập", { description: "Vui lòng kiểm tra cấu hình xác nhận số điện thoại trên Supabase." });
+      return;
+    }
+    toast.success(signedInExistingAccount ? "Tài khoản đã tồn tại, bạn đã được đăng nhập!" : isRegister ? "Tạo tài khoản thành công!" : "Chào mừng bạn quay lại!");
     router.push("/dashboard");
     router.refresh();
   }
