@@ -11,7 +11,15 @@ export const metadata: Metadata = {
   icons: { icon: "/Date-khum-logo.png", apple: "/Date-khum-logo.png" },
 };
 
-export const viewport: Viewport = { themeColor: "#1C1540", colorScheme: "dark" };
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
+  themeColor: "#1C1540",
+  colorScheme: "dark",
+};
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

@@ -8,7 +8,7 @@ export function PageHeading({ eyebrow, title, description, action }: { eyebrow?:
         <h1 className="text-balance text-2xl font-extrabold tracking-[-0.035em] text-[#f2ede3] sm:text-3xl">{title}</h1>
         {description && <p className="mt-2 max-w-2xl text-sm leading-6 text-[#aaa3c3]">{description}</p>}
       </div>
-      {action}
+      {action && <div className="flex min-w-0 flex-wrap gap-2 sm:shrink-0 sm:justify-end">{action}</div>}
     </div>
   );
 }

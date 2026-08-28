@@ -39,7 +39,7 @@ export async function POST(request: Request) {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return NextResponse.json({ message: "Bạn cần đăng nhập." }, { status: 401 });
-  const { error } = await supabase.from("friendships").insert({ requester_id: auth.user.id, addressee_id: body.profileId, status: "pending" });
+  const { error } = await supabase.rpc("send_friend_request", { target_profile_id: body.profileId });
   if (error) return NextResponse.json({ message: error.message }, { status: 400 });
   return NextResponse.json({ ok: true }, { status: 201 });
 }

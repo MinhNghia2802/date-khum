@@ -2,7 +2,7 @@
 
 > **BẮT BUỘC:** Tất cả các AI Agent (Antigravity, Gemini, Claude, Cursor, Copilot...) trước khi đọc code, đề xuất kiến trúc hoặc viết mã cho dự án **"Date khum?"** PHẢI đọc kỹ và tuân thủ tuyệt đối các quy tắc trong tài liệu này.
 > 
-> **Nguồn chân lý (Source of Truth):** [`DATE_KHUM_REQUIREMENTS.md`](file:///e:/date-khum/DATE_KHUM_REQUIREMENTS.md)
+> **Nguồn chân lý (Source of Truth):** [`REQUIREMENTS.md`](file:///e:/date-khum/REQUIREMENTS.md)
 
 ---
 
@@ -11,7 +11,7 @@
 1. **Tuân thủ đúng nghiệp vụ trong requirements:** Không tự ý thay đổi luồng nghiệp vụ, không lược bỏ tính năng, không tự ý bổ sung các tính năng rườm rà vượt ngoài phạm vi yêu cầu khi chưa có sự đồng ý của User.
 2. **Giao diện 100% Tiếng Việt:** Tất cả nhãn (labels), tiêu đề, nút bấm, placeholder, thông báo lỗi (validation/error), toast, thông báo realtime đều phải viết bằng **Tiếng Việt** tự nhiên, thân thiện và chính xác.
 3. **Chất lượng UI/UX chuẩn cao cấp:** Không làm giao diện sơ sài dạng MVP cơ bản. Phải áp dụng đúng design system: mượt mà, responsive tốt trên cả Mobile lẫn Desktop, micro-interactions, dark mode chuẩn chỉnh.
-4. **Bảo mật & RLS First:** Sử dụng Supabase với Row Level Security (RLS) chặt chẽ cho toàn bộ các bảng (Users, Friends, Dates, Activities, Expenses, Chat, Photos, Notifications...).
+4. **Bảo mật & RLS First:** Sử dụng Supabase với Row Level Security (RLS) chặt chẽ cho toàn bộ các bảng (Users, Friends, Dates, Activities, Expenses, Direct Messages, Photos, Notifications...).
 
 ---
 
@@ -52,8 +52,8 @@
 * **Backend, Database & Storage:** **Supabase**
   * Supabase Auth (Phone + Password authentication).
   * Supabase PostgreSQL Database.
-  * Supabase Realtime (Broadcast & Postgres Changes cho Chat & Notifications).
-  * Supabase Storage (Buckets: `avatars`, `receipts`, `date-photos`).
+  * Supabase Realtime (Broadcast & Postgres Changes cho Direct Chat 1-1 & Notifications).
+  * Supabase Storage (Buckets: `avatars`, `receipts`, `date-photos`, `chat-attachments`).
 * **AI Integration:** **Gemini API** (`@google/genai` hoặc `google-genai` với model Gemini Flash) chuyên trách bóc tách OCR hóa đơn & gợi ý chia bill.
 
 ---
@@ -71,20 +71,27 @@
 ### 2. Hệ thống Bạn bè (Friendship)
 * **Giới hạn bạn bè:** ❌ Không giới hạn số lượng bạn bè.
 * **Tìm kiếm bạn bè:** Tìm chính xác hoặc gần đúng theo **Số điện thoại** hoặc **Username**.
-* **Chi tiết bạn bè `/friends/[profileId]`:** Chỉ hai bên của friendship `accepted` được truy cập. Hiển thị ngày kết bạn từ `responded_at`, số ngày bạn bè theo ngày lịch Việt Nam, tổng cuộc hẹn có cả hai participant và tổng cuộc hẹn `completed` mà cả hai `accepted`; danh sách cuộc hẹn phải phân trang và kiểm tra quyền ở server.
+* **Chi tiết bạn bè `/friends/[profileId]`:** Chỉ hai bên của friendship `accepted` được truy cập. Hiển thị ngày kết bạn từ `responded_at`, số ngày bạn bè theo ngày lịch Việt Nam, tổng cuộc hẹn có cả hai participant và tổng cuộc hẹn `completed` mà cả hai `accepted`; danh sách cuộc hẹn phải phân trang và kiểm tra quyền ở server. Tích hợp nút shortcut "Nhắn tin" mở ngay phòng chat 1-1 với bạn đó.
 * **Công nợ theo hóa đơn & Đối soát tập trung:** Phải tách `payer_id` khỏi `uploader_id`; tạo duy nhất một debt cho `(receipt_id, creditor_id, debtor_id)`, số nguyên VND > 0. Không tự bù trừ công nợ hai chiều. Công nợ sau khi unfriend hoặc trong cuộc hẹn nhóm được quản lý & đối soát qua trang/modal **Công Nợ Tập Trung** (`/expenses` hoặc `/debts`) hoặc màn `/dates/[id]`.
 * **Thanh toán:** Chỉ cho phép `unpaid → submitted → confirmed` hoặc `submitted → rejected → submitted`. Người nợ submit, chủ nợ confirm/reject; reject bắt buộc lý do 1–300 ký tự. Mọi transition có audit, idempotency, concurrency check và notification chống trùng.
 * **QR:** Chỉ người nợ được xem QR của chủ nợ cho đúng debt; QR dùng đúng số tiền và mã nội dung duy nhất. Không tạo QR khi thiếu cấu hình ngân hàng và không làm lộ dữ liệu ngoài phạm vi hai bên.
 
 ### 3. Vòng đời Cuộc hẹn (Date Lifecycle)
+* **Thời gian cuộc hẹn:** Chọn 01 ngày cụ thể diễn ra cuộc hẹn (`starts_at`). Không chọn giờ bắt đầu/kết thúc và không chọn ngày kết thúc. Hoạt động con có thể có giờ riêng (`startTime`).
 * **Trạng thái cuộc hẹn:**
   * `Pending` (Chờ xác nhận): trạng thái ngay sau khi tạo.
-  * `Upcoming` (Sắp diễn ra): chỉ khi chưa đến `starts_at` và có ít nhất 02 người xác nhận tham gia. Nếu có người từ chối nhưng vẫn còn từ 02 người xác nhận, vẫn là `Upcoming`; không bắt buộc 100% đồng ý. Người tạo có quyền xác nhận hoàn thành sớm (`Completed`) hoặc hủy (`Cancelled`).
-  * `Cancelled` (Đã hủy): nếu chỉ có 01 người được mời và họ từ chối, hoặc tất cả người được mời từ chối; cũng dùng khi người tạo xác nhận cuộc hẹn không hoàn thành hoặc khi quá giờ `starts_at` mà < 2 người `accepted`. Hủy thủ công do user gõ 1–300 ký tự; Hủy tự động bởi hệ thống tự gán lý do mặc định chuẩn.
-  * `AwaitingReview` (Chờ đánh giá): tự động khi hiện tại vượt qua `starts_at` **VÀ có ít nhất 02 người `accepted`**.
-  * `Completed` (Hoàn thành): người tạo xác nhận hoàn thành từ `Upcoming` (hoàn thành sớm trước thời hạn hẹn) hoặc từ `AwaitingReview` $\rightarrow$ **Cộng 1 điểm bạn bè cho tất cả cặp người tham gia đang là bạn bè**.
-  * `confirmed_count` đếm các participant có `response = accepted`. **Người tạo cuộc hẹn LUÔN LUÔN mặc định là 1 participant với `response = accepted` ban đầu.** Khi nhiều điều kiện cùng đúng, ưu tiên `Cancelled` do không đủ người / quá giờ, rồi `AwaitingReview`, rồi `Upcoming`, cuối cùng giữ `Pending`.
+  * `Upcoming` (Sắp diễn ra): chỉ khi chưa qua ngày hẹn (`starts_at`) và có ít nhất 02 người xác nhận tham gia. Nếu có người từ chối nhưng vẫn còn từ 02 người xác nhận, vẫn là `Upcoming`; không bắt buộc 100% đồng ý. Người tạo có quyền xác nhận hoàn thành sớm (`Completed`) hoặc hủy (`Cancelled`).
+  * `Cancelled` (Đã hủy): nếu chỉ có 01 người được mời và họ từ chối, hoặc tất cả người được mời từ chối; cũng dùng khi người tạo xác nhận cuộc hẹn không hoàn thành hoặc khi qua ngày hẹn `starts_at` (sau 23:59:59) mà < 2 người `accepted`. Hủy thủ công do user gõ 1–300 ký tự; Hủy tự động bởi hệ thống tự gán lý do mặc định chuẩn.
+  * `AwaitingReview` (Chờ đánh giá): tự động khi hiện tại đã qua ngày hẹn (sau 23:59:59 của `starts_at` theo `Asia/Ho_Chi_Minh`) **VÀ có ít nhất 02 người `accepted`**.
+  * `Completed` (Hoàn thành): người tạo xác nhận hoàn thành từ `Upcoming` (hoàn thành trong ngày hoặc sớm hơn) hoặc từ `AwaitingReview` $\rightarrow$ **Cộng 1 điểm bạn bè cho tất cả cặp người tham gia đang là bạn bè**.
+  * `confirmed_count` đếm các participant có `response = accepted`. **Người tạo cuộc hẹn LUÔN LUÔN mặc định là 1 participant với `response = accepted` ban đầu.** Khi nhiều điều kiện cùng đúng, ưu tiên `Cancelled` do không đủ người / quá ngày hẹn, rồi `AwaitingReview`, rồi `Upcoming`, cuối cùng giữ `Pending`.
 * **Dress Code:** Tùy chọn, tối đa chọn **3 màu** từ danh sách 13 màu cố định (*Đen, Trắng, Đỏ, Xanh dương, Xanh lá, Vàng, Hồng, Cam, Tím, Nâu, Xám, Be, Navy*).
+* **Tách biệt hoàn toàn khỏi Trò chuyện:** Cuộc hẹn (`/dates/[id]`) **KHÔNG CHỨA TAB/BLOCK TRÒ CHUYỆN**. Chỉ gồm: Tổng quan, Danh sách hoạt động & bình chọn, Hóa đơn chia bill (Gemini OCR), Album ảnh kỷ niệm.
+* **Chỉnh sửa cuộc hẹn & Menu Quản lý (`/dates/[id]`):**
+  * Nút **Quản lý** hiển thị dạng Dropdown Menu cho Người tạo (`creator_id`) với 3 tác vụ: *Chỉnh sửa cuộc hẹn*, *Đánh dấu hoàn thành*, *Hủy cuộc hẹn*.
+  * Chỉ người tạo mới có quyền chỉnh sửa khi cuộc hẹn đang ở trạng thái `Pending` hoặc `Upcoming`. Khóa chỉnh sửa khi đã `AwaitingReview`, `Completed` hoặc `Cancelled`.
+  * Cho phép sửa tiêu đề (1–100 ký tự), mô tả (tối đa 500 ký tự), dời ngày hẹn (`starts_at`), cập nhật dress code (tối đa 3 màu), sửa/thêm/xóa/sắp xếp hoạt động (bảo toàn vote cho item giữ nguyên ID), mời thêm bạn bè (`pending`) hoặc xóa người `pending`/`declined`.
+  * Giữ nguyên trạng thái `accepted` của thành viên cũ, không bắt xác nhận lại. Cập nhật `updated_at` và gửi thông báo in-app/realtime cho các thành viên.
 
 ### 4. Điểm Bạn Bè & Huy Hiệu (Gamification)
 * Điểm bạn bè được tính **song phương giữa từng cặp bạn bè**.
@@ -106,6 +113,20 @@
   * **Giảm giá (Voucher/Khuyến mãi) và Chi phí phát sinh (Ship/Phụ thu/Thuế/Phí DV) đều được CHIA ĐỀU** cho tất cả $N$ thành viên: $\text{tạm tính}_i = \text{itemTotal}_i - \lfloor \text{Giảm giá}/N \rfloor + \lfloor \text{Phát sinh}/N \rfloor$.
 * **Thuật toán xử lý phần dư làm tròn (Rounding Remainder):** Làm tròn `Math.floor` về số nguyên VND; dồn chênh lệch phần dư 1–2 VND vào phần tiền của Người trả hóa đơn (`payer_id`) để đảm bảo $\sum \text{finalAmount}_i \equiv \text{Tổng bill thực tế}$. Không tạo công nợ cho người có số tiền $\le 0\text{ VND}$.
 
+### 6. Hệ Thống Trò Chuyện Độc Lập (Direct Chat - Messenger / Locket Style)
+* **Màn hình Trò chuyện riêng biệt (`/chat` & `/chat/[friendId]`):** Xây dựng module chat độc lập hoàn toàn với cuộc hẹn, mang phong cách giao diện Messenger (danh sách hội thoại bên trái, khung chat bên phải trên Desktop; điều hướng mượt mà trên Mobile) kết hợp tính năng chia sẻ ảnh khoảnh khắc thân mật kiểu Locket.
+* **Quyền truy cập & Bảo mật RLS:**
+  * Chỉ **hai tài khoản đang là bạn bè hợp lệ (`friendships.status = accepted`)** mới được phép gửi và nhận tin nhắn cho nhau.
+  * Khi hủy kết bạn (`unfriend`), cuộc hội thoại chuyển sang chế độ **Chỉ đọc (Read-only)**, khóa ô nhập tin nhắn và hiển thị cảnh báo cần kết bạn lại để tiếp tục nhắn tin.
+  * RLS ngăn chặn tuyệt đối mọi truy cập hoặc subscribe realtime từ người dùng thứ ba.
+* **Loại tin nhắn & Đính kèm:**
+  * Tin nhắn văn bản: 1–1.000 ký tự (trim whitespace, chặn tin nhắn rỗng).
+  * Gửi ảnh trực tiếp (Locket photo sharing): Hỗ trợ file ảnh JPG, PNG, WebP $\le$ 5MB, lưu trữ tại Supabase Storage bucket `chat-attachments`.
+* **Trạng thái Đã đọc / Chưa đọc & Huy hiệu (Unread Badges):**
+  * Theo dõi `last_read_at` của từng người dùng trong cuộc hội thoại. Tự động cập nhật `last_read_at = now()` khi mở phòng chat.
+  * Hiển thị chấm hồng / số đếm tin chưa đọc trên từng item hội thoại và tổng số tin chưa đọc trên Header/Sidebar Navigation.
+* **Realtime:** Lắng nghe tin nhắn mới qua Supabase Realtime, tự động cuộn xuống cuối màn hình và tối ưu chống trùng lặp tin nhắn.
+
 ---
 
 ## 📂 V. CẤU TRÚC THƯ MỤC DỰ ÁN ĐỀ XUẤT (STANDARDIZED STRUCTURE)
@@ -114,7 +135,8 @@
 date-khum/
 ├── app/                        # Next.js App Router
 │   ├── (auth)/                 # Route group: /login, /register
-│   ├── (main)/                 # Route group: /dashboard, /friends, /history, /profile
+│   ├── (main)/                 # Route group: /dashboard, /friends, /history, /profile, /chat
+│   │   ├── chat/               # /chat, /chat/[friendId] (Màn hình Trò chuyện độc lập)
 │   │   └── dates/              # /dates/[id], /dates/create
 │   ├── api/                    # Route handlers (AI OCR, webhooks, etc.)
 │   ├── globals.css             # Tailwind & theme variables
@@ -122,19 +144,20 @@ date-khum/
 ├── components/                 # UI Components
 │   ├── ui/                     # Shadcn components (Button, Dialog, Input, etc.)
 │   ├── common/                 # Header, Sidebar, BottomNav, Notifications
-│   ├── dates/                  # DateCard, ActivityList, DressCodePicker, DateChat
+│   ├── chat/                   # ConversationList, DirectChatRoom, MessageBubble, ChatInput
+│   ├── dates/                  # DateCard, ActivityList, DressCodePicker, DateAlbum
 │   ├── expenses/               # BillScanner, ItemAssignment, ExpenseSummary
 │   └── friends/                # FriendList, FriendSearch, FriendRequestModal
-├── hooks/                      # Custom React hooks (useRealtimeChat, useNotifications)
+├── hooks/                      # Custom React hooks (useRealtimeDirectChat, useNotifications)
 ├── lib/                        # Utility functions, Supabase Client/Server, Gemini SDK
 │   ├── supabase/               # Supabase client, server, middleware
 │   ├── gemini.ts               # Gemini OCR prompt & parser logic
 │   └── utils.ts                # Tailwind merge, formatting helpers
-├── store/                      # Zustand stores (useAuthStore, useDateStore)
-├── types/                      # TypeScript definitions (database.types.ts, date.ts...)
+├── store/                      # Zustand stores (useAuthStore, useDateStore, useChatStore)
+├── types/                      # TypeScript definitions (database.types.ts, date.ts, chat.ts...)
 ├── supabase/                   # Supabase migrations, seed data, RLS policies
 │   └── migrations/
-└── DATE_KHUM_REQUIREMENTS.md   # Source of truth requirements
+└── REQUIREMENTS.md             # Source of truth requirements
 ```
 
 ---
@@ -149,7 +172,8 @@ date-khum/
 - [ ] Màn chi tiết bạn bè tính đúng ngày kết bạn, số ngày, thống kê/lịch sử cuộc hẹn và chỉ hai bên có quyền truy cập.
 - [ ] Công nợ, QR và vòng đời `unpaid/submitted/rejected/confirmed` đúng vai trò debtor/creditor, có audit, idempotency, RLS và notification.
 - [ ] Luồng tạo Date, chọn bạn bè, chọn Dresscode (tối đa 3 màu) hoạt động mượt mà.
+- [ ] Màn hình cuộc hẹn (`/dates/[id]`) hoàn toàn không chứa tab/block chat; chỉ tập trung vào tổng quan, bình chọn, chia bill và album kỷ niệm.
+- [ ] Màn hình Trò chuyện độc lập (`/chat`) dạng Messenger / Locket hoạt động mượt mà, realtime 1-1 giữa bạn bè, hỗ trợ gửi ảnh, unread badge chính xác và tự động khóa khi hủy kết bạn.
 - [ ] OCR hóa đơn bóc tách chính xác và bảng tính chia tiền chuẩn từng đồng (VND), phần dư dồn vào payer.
-- [ ] Realtime Chat và Realtime Thông báo hoạt động không bị lag/duplicate tin nhắn.
 - [ ] Responsive hoàn hảo trên màn hình điện thoại (mobile viewport).
 - [ ] Code sạch, có typing đầy đủ trong TypeScript, không có lỗi linter/build.

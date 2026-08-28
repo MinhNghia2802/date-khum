@@ -84,10 +84,20 @@ export function useDirectUnreadTotal(currentUserId: string) {
   useEffect(() => {
     if (!isSupabaseConfigured || !currentUserId) return;
     const supabase = createClient();
-    const refresh = async () => { const { data } = await supabase.rpc("get_direct_unread_counts"); const rows = (data ?? []) as Array<{ friend_id: string; unread_count: number | string; total_unread: number | string }>; applyUnreadCounts(Object.fromEntries(rows.map((row) => [row.friend_id, Number(row.unread_count)])), Number(rows[0]?.total_unread ?? 0)); };
+    const refresh = async () => { const { data } = await supabase.rpc("get_direct_unread_counts"); const rows = (data ?? []) as Array<{ friend_id: string; unread_count: number | string }>; applyUnreadCounts(Object.fromEntries(rows.map((row) => [row.friend_id, Number(row.unread_count)]))); };
     void refresh();
-    const channel = supabase.channel(`direct-unread:${currentUserId}`).on("postgres_changes", { event: "INSERT", schema: "public", table: "direct_messages" }, (payload) => { const row = payload.new as MessageRow; const friendId = row.sender_id === currentUserId ? row.receiver_id : row.sender_id; touchConversation(friendId, row.content ?? "Đã gửi một ảnh", row.created_at); void refresh(); }).subscribe();
-    return () => { void supabase.removeChannel(channel); };
+    const channel = supabase.channel(`direct-unread:${currentUserId}`).on("postgres_changes", { event: "INSERT", schema: "public", table: "direct_messages" }, (payload) => { const row = payload.new as MessageRow; const friendId = row.sender_id === currentUserId ? row.receiver_id : row.sender_id; touchConversation(friendId, row.content ?? "Đã gửi một ảnh", row.created_at); void refresh(); }).subscribe((status) => { if (status === "SUBSCRIBED") void refresh(); });
+    const refreshWhenVisible = () => { if (document.visibilityState === "visible") void refresh(); };
+    const refreshWhenOnline = () => void refresh();
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    window.addEventListener("online", refreshWhenOnline);
+    const pollingTimer = window.setInterval(() => { if (document.visibilityState === "visible") void refresh(); }, 5_000);
+    return () => {
+      window.clearInterval(pollingTimer);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+      window.removeEventListener("online", refreshWhenOnline);
+      void supabase.removeChannel(channel);
+    };
   }, [applyUnreadCounts, currentUserId, touchConversation]);
   return totalUnread;
 }

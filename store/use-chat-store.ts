@@ -15,19 +15,19 @@ type ChatState = {
   setTotalUnread: (count: number) => void;
   markFriendRead: (friendId: string) => void;
   touchConversation: (friendId: string, preview: string, createdAt: string) => void;
-  applyUnreadCounts: (counts: Record<string, number>, total: number) => void;
+  applyUnreadCounts: (counts: Record<string, number>) => void;
   setActiveFriend: (friendId?: string) => void;
 };
 
 export const useChatStore = create<ChatState>((set) => ({
   conversations: [], messages: {}, totalUnread: 0, activeFriendId: undefined,
-  setConversations: (conversations) => set({ conversations, totalUnread: conversations.reduce((sum, item) => sum + item.unreadCount, 0) }),
+  setConversations: (conversations) => set({ conversations, totalUnread: conversations.filter((item) => item.unreadCount > 0).length }),
   setMessages: (key, items) => set((state) => ({ messages: { ...state.messages, [key]: items } })),
   addMessage: (key, message) => set((state) => { const current = state.messages[key] ?? []; return current.some((item) => item.id === message.id) ? state : { messages: { ...state.messages, [key]: [...current, message] } }; }),
   replaceMessage: (key, optimisticId, message) => set((state) => ({ messages: { ...state.messages, [key]: (state.messages[key] ?? []).map((item) => item.id === optimisticId ? message : item) } })),
   setTotalUnread: (totalUnread) => set({ totalUnread }),
-  markFriendRead: (friendId) => set((state) => ({ conversations: state.conversations.map((item) => item.friend.id === friendId ? { ...item, unreadCount: 0 } : item), totalUnread: Math.max(0, state.totalUnread - (state.conversations.find((item) => item.friend.id === friendId)?.unreadCount ?? 0)) })),
+  markFriendRead: (friendId) => set((state) => ({ conversations: state.conversations.map((item) => item.friend.id === friendId ? { ...item, unreadCount: 0 } : item), totalUnread: Math.max(0, state.totalUnread - ((state.conversations.find((item) => item.friend.id === friendId)?.unreadCount ?? 0) > 0 ? 1 : 0)) })),
   touchConversation: (friendId, preview, createdAt) => set((state) => { const found = state.conversations.find((item) => item.friend.id === friendId); if (!found) return state; const updated = { ...found, lastMessage: preview, lastMessageAt: createdAt }; return { conversations: [updated, ...state.conversations.filter((item) => item.friend.id !== friendId)] }; }),
-  applyUnreadCounts: (counts, totalUnread) => set((state) => { const activeUnread = state.activeFriendId ? counts[state.activeFriendId] ?? 0 : 0; return { totalUnread: Math.max(0, totalUnread - activeUnread), conversations: state.conversations.map((item) => ({ ...item, unreadCount: item.friend.id === state.activeFriendId ? 0 : counts[item.friend.id] ?? 0 })) }; }),
+  applyUnreadCounts: (counts) => set((state) => ({ totalUnread: Object.entries(counts).filter(([friendId, unreadCount]) => friendId !== state.activeFriendId && unreadCount > 0).length, conversations: state.conversations.map((item) => ({ ...item, unreadCount: item.friend.id === state.activeFriendId ? 0 : counts[item.friend.id] ?? 0 })) })),
   setActiveFriend: (activeFriendId) => set({ activeFriendId }),
 }));

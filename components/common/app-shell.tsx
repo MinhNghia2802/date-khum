@@ -26,6 +26,7 @@ import type { Profile } from "@/types";
 import type { AppNotification } from "@/lib/data";
 import { useNotifications } from "@/hooks/use-notifications";
 import { useDirectUnreadTotal } from "@/hooks/use-realtime-direct-chat";
+import { useTabNotifications } from "@/hooks/use-tab-notifications";
 import { useRealtimeDateStatus } from "@/hooks/use-realtime-date-status";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -54,6 +55,7 @@ export function AppShell({ children, currentUser, initialNotifications }: { chil
   const { notifications, markRead } = useNotifications(currentUser.id, initialNotifications);
   const unreadCount = notifications.filter((item) => item.unread).length;
   const unreadChatCount = useDirectUnreadTotal(currentUser.id);
+  const { hasTabNotification, markTabAsViewed } = useTabNotifications(currentUser.id, notifications, unreadChatCount);
   useRealtimeDateStatus(currentUser.id);
 
   async function handleLogout() {
@@ -65,7 +67,7 @@ export function AppShell({ children, currentUser, initialNotifications }: { chil
   }
 
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
+    <div className="min-h-dvh w-full min-w-0 lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
       <aside className="glass fixed inset-y-0 left-0 z-40 hidden w-[248px] flex-col rounded-none border-y-0 border-l-0 lg:flex">
         <div className="px-6 py-6">
           <Logo />
@@ -84,6 +86,8 @@ export function AppShell({ children, currentUser, initialNotifications }: { chil
               <Link
                 key={item.href}
                 href={item.href}
+                onClick={() => markTabAsViewed(item.href)}
+                aria-label={hasTabNotification(item.href) ? `${item.label}, có cập nhật mới` : item.label}
                 className={cn(
                   "group relative flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium",
                   active ? "bg-[#ff61bf]/12 text-[#ff8bce]" : "text-[#aaa3c3] hover:bg-white/[0.05] hover:text-[#f2ede3]",
@@ -93,6 +97,7 @@ export function AppShell({ children, currentUser, initialNotifications }: { chil
                 <item.icon className="size-5" strokeWidth={active ? 2.3 : 1.8} />
                 {item.label}
                 {item.href === "/chat" && unreadChatCount > 0 && <span className="ml-auto flex min-w-5 items-center justify-center rounded-full bg-[#ff61bf] px-1.5 py-0.5 text-[10px] font-bold text-[#1c1540]">{unreadChatCount > 99 ? "99+" : unreadChatCount}</span>}
+                {item.href !== "/chat" && hasTabNotification(item.href) && <span className="ml-auto size-2 rounded-full bg-[#ff61bf] shadow-[0_0_8px_rgba(255,97,191,0.6)]" aria-hidden="true" />}
               </Link>
             );
           })}
@@ -108,7 +113,7 @@ export function AppShell({ children, currentUser, initialNotifications }: { chil
       </aside>
 
       <div className="min-w-0 lg:col-start-2">
-        <header className="sticky top-0 z-30 flex h-17 items-center justify-between border-b border-white/[0.07] bg-[#1c1540]/80 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
+        <header className="safe-area-top sticky top-0 z-30 flex min-h-17 items-center justify-between border-b border-white/[0.07] bg-[#1c1540]/80 px-3 backdrop-blur-xl sm:px-4 lg:h-17 lg:px-8">
           <div className="lg:hidden"><Logo compact /></div>
           <form action="/search" method="get" role="search" className="hidden max-w-xl flex-1 items-center gap-2 lg:flex">
             <div className="relative min-w-0 flex-1">
@@ -126,7 +131,7 @@ export function AppShell({ children, currentUser, initialNotifications }: { chil
               <Search /> Tìm kiếm
             </Button>
           </form>
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
             <Link
               href="/chat"
               className={headerIconButtonClass}
@@ -148,7 +153,9 @@ export function AppShell({ children, currentUser, initialNotifications }: { chil
                 >
                   <span className="flex size-5 items-center justify-center"><Bell className="size-5" strokeWidth={1.8} /></span>
                   {unreadCount > 0 && (
-                    <span className="absolute right-1.5 top-1.5 size-2 rounded-full border-2 border-[#1c1540] bg-[#ff61bf]" />
+                    <span className="absolute right-0 top-0 flex min-w-4 items-center justify-center rounded-full border border-[#1c1540] bg-[#ff61bf] px-1 text-[9px] font-bold leading-4 text-[#1c1540]">
+                      {unreadCount > 99 ? "99+" : unreadCount}
+                    </span>
                   )}
                 </button>
               </DropdownMenu.Trigger>
@@ -194,22 +201,22 @@ export function AppShell({ children, currentUser, initialNotifications }: { chil
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1480px] px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-10 lg:pt-8">{children}</main>
+        <main className="safe-area-page-bottom mx-auto w-full min-w-0 max-w-[1480px] px-3 pt-5 sm:px-4 sm:pt-6 lg:px-8 lg:pb-10 lg:pt-8">{children}</main>
       </div>
 
-      <nav className="glass fixed inset-x-3 bottom-3 z-40 grid h-16 grid-cols-7 rounded-2xl px-1 lg:hidden" aria-label="Điều hướng di động">
+      <nav className="glass safe-area-bottom fixed inset-x-2 bottom-2 z-40 grid min-h-16 grid-cols-7 rounded-2xl px-1 pt-1 sm:inset-x-3 sm:bottom-3 lg:hidden" aria-label="Điều hướng di động">
         {navigation.map((item) => {
           const active = isActive(pathname, item.href);
           if (item.disabled) return (
-            <div key={item.href} aria-disabled="true" title="Tính năng đang tạm khóa" className="flex cursor-not-allowed flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-medium text-[#77708f] opacity-40">
+            <div key={item.href} aria-disabled="true" title="Tính năng đang tạm khóa" className="flex min-w-0 cursor-not-allowed flex-col items-center justify-center gap-1 rounded-xl text-[9px] font-medium text-[#77708f] opacity-40 sm:text-[10px]">
               <item.icon className="size-5" strokeWidth={1.8} />
-              {item.label}
+              <span className="w-full truncate text-center">{item.label}</span>
             </div>
           );
           return (
-            <Link key={item.href} href={item.href} className={cn("relative flex flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-medium", active ? "text-[#ff8bce]" : "text-[#8f88a8]")}>
-              <span className="relative"><item.icon className="size-5" strokeWidth={active ? 2.4 : 1.8} />{item.href === "/chat" && unreadChatCount > 0 && <span className="absolute -right-2 -top-1 flex min-w-4 items-center justify-center rounded-full bg-[#ff61bf] px-1 text-[9px] font-bold leading-4 text-[#1c1540]">{unreadChatCount > 9 ? "9+" : unreadChatCount}</span>}</span>
-              {item.label}
+            <Link key={item.href} href={item.href} onClick={() => markTabAsViewed(item.href)} aria-label={hasTabNotification(item.href) ? `${item.label}, có cập nhật mới` : item.label} className={cn("relative flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl text-[9px] font-medium sm:text-[10px]", active ? "text-[#ff8bce]" : "text-[#8f88a8]")}>
+              <span className="relative"><item.icon className="size-5" strokeWidth={active ? 2.4 : 1.8} />{item.href === "/chat" && unreadChatCount > 0 ? <span className="absolute -right-2 -top-1 flex min-w-4 items-center justify-center rounded-full bg-[#ff61bf] px-1 text-[9px] font-bold leading-4 text-[#1c1540]">{unreadChatCount > 9 ? "9+" : unreadChatCount}</span> : hasTabNotification(item.href) ? <span className="absolute -right-1 -top-1 size-2 rounded-full border border-[#1c1540] bg-[#ff61bf] shadow-[0_0_6px_rgba(255,97,191,0.6)]" aria-hidden="true" /> : null}</span>
+              <span className="w-full truncate text-center">{item.label}</span>
             </Link>
           );
         })}

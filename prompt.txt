@@ -1,0 +1,55 @@
+Bạn là chuyên gia lập trình Fullstack. Hãy đọc kỹ toàn bộ quy tắc trong CODEX.md và các yêu cầu nghiệp vụ tại REQUIREMENTS.md để thực hiện tái cấu trúc và triển khai tính năng Trò chuyện độc lập (Direct Chat - Messenger / Locket style) cho dự án "Date khum?".
+
+---
+
+### 🎯 MỤC TIÊU CỐT LÕI
+1. **Tách biệt hoàn toàn tính năng Trò chuyện ra khỏi Cuộc hẹn:** Loại bỏ tab và block Trò chuyện trong màn Chi tiết cuộc hẹn (`/dates/[id]`). Cuộc hẹn chỉ tập trung vào: Tổng quan, Hoạt động & Bình chọn, Chia bill (Gemini OCR) và Album kỷ niệm.
+2. **Xây dựng module Trò chuyện 1-1 Độc lập (`/chat` & `/chat/[friendId]`):** Giao diện tương tác nhanh phong cách Messenger kết hợp chia sẻ ảnh khoảnh khắc kiểu Locket, kết nối Supabase Realtime, quản lý tin chưa đọc (Unread badge) và phân quyền RLS chặt chẽ.
+
+---
+
+### 📋 NHIỆM VỤ CHI TIẾT CẦN THỰC HIỆN
+
+#### 1. Cơ sở dữ liệu & Migration Supabase (`supabase/migrations/`)
+* Tạo file migration mới (ví dụ `202608280001_standalone_direct_chat.sql`):
+  * Tạo bảng `direct_conversations` (hoặc chuẩn hóa cặp canonical `user_low_id`, `user_high_id`, `created_at`, `updated_at`).
+  * Tạo bảng `direct_messages` (`id`, `conversation_id`, `sender_id`, `receiver_id`, `content`, `image_url`, `created_at`).
+  * Bảng/cột quản lý mốc đọc `last_read_at` cho từng người dùng trong cuộc hội thoại.
+  * Các hàm SQL hỗ trợ:
+    * `mark_direct_chat_as_read(target_friend_id uuid)`
+    * `get_direct_unread_counts()`: đếm tin nhắn chưa đọc của từng bạn bè và tổng toàn cục.
+  * RLS Policies nghiêm ngặt:
+    * Chỉ 2 tài khoản có `friendships.status = 'accepted'` mới được SELECT, INSERT tin nhắn mới.
+    * Khi đã hủy kết bạn (`friendships.status <> 'accepted'` hoặc không tồn tại), chỉ cho phép SELECT (Read-only lịch sử cũ), chặn tuyệt đối INSERT tin nhắn mới.
+    * Chặn người thứ ba truy cập hoặc subscribe realtime.
+  * Khai báo Supabase Storage bucket `chat-attachments` (public read hoặc authenticated read cho cặp bạn bè, upload ảnh JPG/PNG/WebP <= 5MB).
+
+#### 2. Dọn dẹp & Tách biệt Cuộc hẹn (`/dates/[id]`)
+* Trong `components/dates/date-detail.tsx`: Xóa tab "Trò chuyện" (`chat`), chỉ giữ lại 3 tab: "Tổng quan" (`overview`), "Hóa đơn / Chia bill" (`expenses`), "Album kỷ niệm" (`album`).
+* Dọn dẹp/xóa bỏ component `DateChat` trong `components/dates/` hoặc chuyển đổi sang cấu trúc mới.
+
+#### 3. Xây dựng Màn hình Trò chuyện Độc lập (`app/(main)/chat/`)
+* **Routing:** Tạo route `/chat` và `/chat/[friendId]` (hoặc layout responsive 2 cột thông minh trên Desktop và switch view mượt mà trên Mobile).
+* **Components (`components/chat/`):**
+  * `conversation-list.tsx`: Hiển thị danh sách bạn bè đã kết bạn, ô tìm kiếm nhanh, snippet tin nhắn mới nhất, thời gian gửi, chấm hồng/badge số tin chưa đọc.
+  * `direct-chat-room.tsx`: Cửa sổ chat 1-1 với bạn bè được chọn, header hiển thị avatar, tên, username và nút shortcut xem profile bạn bè (`/friends/[friendId]`), luồng tin nhắn tự cuộn xuống đáy.
+  * `message-bubble.tsx`: Bong bóng tin nhắn (Tin của mình: nền hồng `#FF61BF`, chữ tím `#1C1540`, căn phải; Tin bạn bè: nền tối `#261C52`, chữ ngà `#F2EDE3`, căn trái), hiển thị ảnh đính kèm sắc nét (Locket style).
+  * `chat-input.tsx`: Ô nhập text (Enter gửi, Shift+Enter xuống dòng), nút gửi ảnh đính kèm (upload lên `chat-attachments`).
+  * `unfriend-banner.tsx`: Banner thông báo khóa chat khi không còn là bạn bè (*"Hai bạn hiện không còn là bạn bè. Hãy kết bạn lại để tiếp tục trò chuyện."*).
+
+#### 4. Header / Navigation & Shortcuts
+* Thêm icon/menu **"Trò chuyện"** (`MessageCircle`) lên Header (`components/common/header.tsx`) và Bottom Navigation trên Mobile.
+* Hiển thị Huy hiệu chấm hồng / số đếm tin chưa đọc toàn cục (`total_unread`) trên icon Trò chuyện.
+* Thêm nút shortcut **"Nhắn tin"** trên màn chi tiết bạn bè (`app/(main)/friends/[profileId]/page.tsx`) và trong thẻ bạn bè (`components/friends/friend-card.tsx`) để mở ngay phòng chat 1-1 với người đó.
+
+#### 5. Custom Hook & State Management
+* Tạo hook `hooks/use-realtime-direct-chat.ts` để subscribe realtime Postgres Changes / Broadcast kênh `direct_messages`, tối ưu optimistic UI và chống trùng lặp tin nhắn.
+* Tạo/cập nhật `store/use-chat-store.ts` để lưu trữ cache hội thoại, số tin chưa đọc và cập nhật realtime.
+
+---
+
+### ⚠️ NGUYÊN TẮC BẮT BUỘC (TUÂN THỦ TUYỆT ĐỐI)
+1. **100% Tiếng Việt:** Toàn bộ text, placeholder, toast, thông báo lỗi phải viết bằng Tiếng Việt chuẩn.
+2. **Design System Chuẩn:** Nền `#1C1540`, Accent `#FF61BF`, Chữ `#F2EDE3`, Icon duy nhất `lucide-react`, Font `Inter`, Dark Mode độc quyền.
+3. **Grid System:** Các block nội dung xếp ngang hàng phải có cùng chiều cao (`equal height`), không thò thụt, không dùng transform/scale làm rung lệch layout.
+4. **Kiểm tra chất lượng:** Đảm bảo TypeScript không lỗi typing (`npm run build` thành công), hoạt động tốt cả khi chưa kết nối Supabase (mock fallback) lẫn khi đã có Supabase thật.

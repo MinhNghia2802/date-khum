@@ -84,7 +84,7 @@ export default async function DashboardPage() {
 
       <section className="mt-8 grid auto-rows-fr gap-4 xl:grid-cols-[1.2fr_.8fr]">
         <Link href="/friends" className="glass app-card block h-full rounded-2xl p-0 outline-none focus-visible:ring-2 focus-visible:ring-[#ff61bf] focus-visible:ring-offset-2 focus-visible:ring-offset-[#1c1540]">
-          <CardHeader><div><h2 className="text-lg font-bold">Lời mời đang chờ</h2><p className="mt-1 text-sm text-[#8f88a8]">Phản hồi để không ai phải chờ lâu</p></div><Badge variant="pink">{pendingRequests.length} mới</Badge></CardHeader>
+          <CardHeader><div><h2 className="text-lg font-bold">Lời mời đang chờ</h2><p className="mt-1 text-sm text-[#8f88a8]">Có nổi 1000 tỷ không mà chảnh vậy ?</p></div><Badge variant="pink">{pendingRequests.length} mới</Badge></CardHeader>
           <CardContent className="space-y-2">
             {recentPendingRequests.map((person) => (
               <div key={person.id} className="flex flex-col gap-3 rounded-xl border border-white/[0.06] bg-white/[0.025] p-3 sm:flex-row sm:items-center">

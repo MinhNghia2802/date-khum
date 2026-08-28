@@ -5,7 +5,7 @@ import { currentUser, dates as demoDates, friends as demoFriends, pendingRequest
 import { normalizeVietnamPhone, toVietnamLocalPhone } from "@/lib/utils";
 import type { DatePlan, FriendshipStreak, Profile } from "@/types";
 
-export type AppNotification = { id: string; title: string; detail: string; unread: boolean; href: string };
+export type AppNotification = { id: string; title: string; detail: string; unread: boolean; href: string; kind: string; createdAt: number };
 export type ProfilePhoto = { id: string; dateId: string; url: string; name: string; dateTitle: string; dateStartsAt: string };
 
 function normalizeDateStatus(status: string): DatePlan["status"] {
@@ -61,12 +61,34 @@ export async function getFriendshipStreaks(): Promise<FriendshipStreak[]> {
 }
 
 export async function getNotifications(): Promise<AppNotification[]> {
-  if (!isSupabaseConfigured) return (await import("@/lib/demo-data")).notifications;
+  if (!isSupabaseConfigured) return (await import("@/lib/demo-data")).notifications.map((item) => ({ ...item, kind: "general", createdAt: 0 }));
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return [];
   const { data } = await supabase.from("notifications").select("id,title,body,kind,entity_id,read_at,created_at").order("created_at", { ascending: false }).limit(20);
-  return (data ?? []).map((item) => ({ id: item.id, title: item.title, detail: item.body ?? new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit" }).format(new Date(item.created_at)), unread: !item.read_at, href: item.kind.startsWith("debt_") ? `/debts?debt=${item.entity_id}` : item.kind.startsWith("date_") ? `/dates/${item.entity_id}` : "/friends" }));
+  return (data ?? []).map((item) => {
+    const href = item.kind === "date_photo_uploaded" || item.kind === "photo_added"
+      ? `/history?date=${item.entity_id}`
+      : item.kind.startsWith("debt_")
+        ? `/debts?debt=${item.entity_id}`
+        : item.kind.startsWith("date_")
+          ? `/dates/${item.entity_id}`
+          : "/friends";
+    return { id: item.id, title: item.title, detail: item.body ?? new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit" }).format(new Date(item.created_at)), unread: !item.read_at, href, kind: item.kind, createdAt: new Date(item.created_at).getTime() };
+  });
+}
+
+export async function getPendingFriendRequestsCount(): Promise<number> {
+  if (!isSupabaseConfigured) return pendingRequests.length;
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return 0;
+  const { count, error } = await supabase
+    .from("friendships")
+    .select("id", { count: "exact", head: true })
+    .eq("addressee_id", auth.user.id)
+    .eq("status", "pending");
+  return error ? 0 : count ?? 0;
 }
 
 export async function getFriendsData(): Promise<{ friends: Profile[]; requests: Profile[] }> {
