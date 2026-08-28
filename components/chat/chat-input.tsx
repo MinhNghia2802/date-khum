@@ -1,14 +1,26 @@
 "use client";
 
-import { useRef, useState } from "react";
+import Image from "next/image";
+import { useEffect, useRef, useState } from "react";
 import { ImagePlus, SendHorizonal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function ChatInput({ disabled, onSend }: { disabled?: boolean; onSend: (content: string, image?: File) => Promise<boolean> }) {
   const [content, setContent] = useState("");
   const [image, setImage] = useState<File>();
+  const [previewUrl, setPreviewUrl] = useState<string>();
   const [sending, setSending] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!image) {
+      setPreviewUrl(undefined);
+      return;
+    }
+    const objectUrl = URL.createObjectURL(image);
+    setPreviewUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [image]);
 
   async function submit() {
     if (sending || (!content.trim() && !image)) return;
@@ -29,15 +41,15 @@ export function ChatInput({ disabled, onSend }: { disabled?: boolean; onSend: (c
 
   return (
     <div className="min-w-0 max-w-full border-t border-white/[0.07] p-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:p-4">
-      {image && (
-        <div className="mb-2 flex min-w-0 max-w-full items-center gap-2 overflow-hidden rounded-xl border border-[#ff61bf]/20 bg-[#ff61bf]/[0.06] px-3 py-2 text-xs">
-          <span className="flex min-w-0 flex-1 items-center gap-1">
-            <span className="shrink-0 font-semibold">Ảnh đã chọn:</span>
-            <span className="min-w-0 flex-1 truncate" title={image.name}>{image.name}</span>
-          </span>
-          <button type="button" onClick={removeImage} className="flex size-7 shrink-0 items-center justify-center rounded-lg text-[#aaa3c3] outline-none transition-[background-color,color] duration-200 ease-out hover:bg-white/[0.06] hover:text-[#f2ede3] focus-visible:ring-2 focus-visible:ring-[#ff61bf] motion-reduce:transition-none" aria-label="Bỏ ảnh đã chọn">
-            <X className="size-4" />
-          </button>
+      {image && previewUrl && (
+        <div className="mb-2 flex min-w-0 items-center">
+          <div className="relative size-16 shrink-0 rounded-xl border border-[#ff61bf]/25 bg-[#171130] shadow-[0_8px_24px_rgba(8,4,30,.28)]">
+            <Image src={previewUrl} alt="Ảnh chuẩn bị gửi" fill unoptimized sizes="64px" className="rounded-xl object-cover" />
+            <button type="button" onClick={removeImage} className="absolute right-1 top-1 z-10 flex size-6 items-center justify-center rounded-full border border-white/15 bg-[#1c1540]/95 text-[#f2ede3] outline-none backdrop-blur transition-[background-color,border-color,color] duration-200 ease-out hover:border-[#ff61bf]/50 hover:bg-[#2a2055] focus-visible:ring-2 focus-visible:ring-[#ff61bf] motion-reduce:transition-none" aria-label="Bỏ ảnh đã chọn">
+              <X className="size-3.5" />
+            </button>
+          </div>
+          <span className="sr-only">Ảnh đã chọn: {image.name}</span>
         </div>
       )}
 
